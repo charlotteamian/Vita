@@ -1,6 +1,8 @@
 package com.vita.healthtracker
 
+import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -27,63 +30,96 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.vita.healthtracker.data.prefs.ThemeMode
 import com.vita.healthtracker.domain.OnboardingGateState
 import com.vita.healthtracker.ui.navigation.ROUTE_ONBOARDING
+import com.vita.healthtracker.ui.navigation.ROUTE_PRIVACY_LEGAL
 import com.vita.healthtracker.ui.navigation.TopDestination
 import com.vita.healthtracker.ui.navigation.VitaNavHost
 import com.vita.healthtracker.ui.screens.onboarding.OnboardingScreen
 import com.vita.healthtracker.ui.screens.onboarding.OnboardingViewModel
-import com.vita.healthtracker.ui.theme.VitaBackground
-import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
-import com.vita.healthtracker.ui.theme.VitaPrimary
-import com.vita.healthtracker.ui.theme.VitaSurface
+import com.vita.healthtracker.ui.screens.settings.PrivacyAndLegalScreen
 import com.vita.healthtracker.ui.theme.VitaTheme
 import com.vita.healthtracker.ui.vitaViewModel
-
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
 
 @androidx.compose.material3.ExperimentalMaterial3Api
 class MainActivity : ComponentActivity() {
 
-    private val requestPermissionLauncher = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { isGranted: Boolean ->
-        if (isGranted) {
-            startStepSensor()
-        }
-    }
+    private var showPermissionRationale by mutableStateOf(false)
+    private var launchedForRationale by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED) {
-                startStepSensor()
-            } else {
-                requestPermissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
-            }
-        } else {
-            // Android < Q: no runtime permission needed for step counter
-            startStepSensor()
-        }
+        val rationale = isPermissionRationaleIntent(intent)
+        showPermissionRationale = rationale
+        launchedForRationale = rationale
+
+        // Never pop an ACTIVITY_RECOGNITION dialog on cold launch; only resume silently if already granted.
+        resumeStepSensorIfPermitted()
+
+        val settingsPreferences = (application as VitaApplication).container.settingsPreferences
 
         setContent {
-            VitaTheme {
-                VitaApp()
+            val themeMode by settingsPreferences.themeMode.collectAsStateWithLifecycle(
+                initialValue = ThemeMode.DARK,
+            )
+            val privacyScreenEnabled by settingsPreferences.privacyScreenEnabled.collectAsStateWithLifecycle(
+                initialValue = false,
+            )
+
+            LaunchedEffect(privacyScreenEnabled) {
+                if (privacyScreenEnabled) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+
+            VitaTheme(themeMode = themeMode) {
+                if (showPermissionRationale) {
+                    PrivacyAndLegalScreen(
+                        onBack = {
+                            if (launchedForRationale) {
+                                finish()
+                            } else {
+                                showPermissionRationale = false
+                            }
+                        },
+                        applySystemBarsPadding = true,
+                    )
+                } else {
+                    VitaApp()
+                }
             }
         }
     }
 
-    private fun startStepSensor() {
-        val app = application as VitaApplication
-        val sensor = app.container.stepSensorManager
-        if (sensor.isAvailable) {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (isPermissionRationaleIntent(intent)) {
+            showPermissionRationale = true
+        }
+    }
+
+    private fun resumeStepSensorIfPermitted() {
+        val sensor = (application as VitaApplication).container.stepSensorManager
+        if (sensor.isAvailable && sensor.hasActivityRecognitionPermission()) {
             sensor.startListening()
         }
+    }
+
+    private fun isPermissionRationaleIntent(intent: Intent?): Boolean = when (intent?.action) {
+        ACTION_SHOW_PERMISSIONS_RATIONALE,
+        ACTION_VIEW_PERMISSION_USAGE -> true
+        else -> false
+    }
+
+    companion object {
+        private const val ACTION_SHOW_PERMISSIONS_RATIONALE = "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"
+        private const val ACTION_VIEW_PERMISSION_USAGE = "android.intent.action.VIEW_PERMISSION_USAGE"
     }
 }
 
@@ -96,11 +132,11 @@ private fun VitaApp() {
 
     when (gateState) {
         OnboardingGateState.Loading -> {
-            // 等待 DataStore 读取完成期间保持纯深色背景，避免已看完教程的用户闪现新手页。
+            // Keep theme background while DataStore emits to avoid flashing Onboarding for returning users.
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(VitaBackground),
+                    .background(MaterialTheme.colorScheme.background),
             )
         }
 
@@ -136,7 +172,8 @@ private fun VitaMainShell(
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
-    val showBottomBar = currentDestination?.route != ROUTE_ONBOARDING
+    val showBottomBar = currentDestination?.route != ROUTE_ONBOARDING &&
+        currentDestination?.route != ROUTE_PRIVACY_LEGAL
 
     LaunchedEffect(pendingRoute, currentDestination) {
         val target = pendingRoute ?: return@LaunchedEffect
@@ -148,11 +185,12 @@ private fun VitaMainShell(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (showBottomBar) {
                 NavigationBar(
-                    containerColor = VitaSurface.copy(alpha = 0.85f),
-                    contentColor = VitaPrimary,
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    contentColor = MaterialTheme.colorScheme.primary,
                 ) {
                     TopDestination.entries.forEach { dest ->
                         val selected = currentDestination?.hierarchy?.any { it.route == dest.route } == true
@@ -173,11 +211,11 @@ private fun VitaMainShell(
                             },
                             label = { Text(stringResource(dest.labelRes)) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = VitaPrimary,
-                                selectedTextColor = VitaPrimary,
-                                indicatorColor = VitaPrimary.copy(alpha = 0.12f),
-                                unselectedIconColor = VitaOnSurfaceMuted,
-                                unselectedTextColor = VitaOnSurfaceMuted,
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
+                                selectedTextColor = MaterialTheme.colorScheme.primary,
+                                indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             ),
                         )
                     }

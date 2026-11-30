@@ -1,0 +1,471 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vita</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_today">Today</string>
+    <string name="nav_record">Log</string>
+    <string name="nav_data">Data</string>
+    <string name="nav_trends">Trends</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Common -->
+    <string name="sync_now">Sync Now</string>
+    <string name="syncing">Syncing…</string>
+    <string name="last_sync">Last sync: %1$s</string>
+    <string name="never_synced">Never synced</string>
+    <string name="action_save">Save</string>
+    <string name="action_confirm">Confirm</string>
+    <string name="action_cancel">Cancel</string>
+
+    <!-- Today -->
+    <string name="today_steps">Steps</string>
+    <string name="today_heart_rate">Heart Rate</string>
+    <string name="today_sleep">Sleep</string>
+    <string name="today_calories">Calories</string>
+    <string name="today_distance">Distance</string>
+    <string name="today_active_minutes">Active Minutes</string>
+
+    <!-- Stats -->
+    <string name="stats_range_day">Day</string>
+    <string name="stats_range_week">Week</string>
+    <string name="stats_range_month">Month</string>
+    <string name="stats_range_year">Year</string>
+    <string name="stats_range_all">All</string>
+    <string name="stats_steps_title">Steps</string>
+    <string name="stats_sleep_title">Sleep Duration</string>
+    <string name="stats_heart_rate_title">Heart Rate</string>
+
+    <!-- Life (Cycle & Sleep) -->
+    <string name="cycle_log_period">Log Period</string>
+    <string name="cycle_next_predicted">Next est.: %1$s</string>
+    <string name="cycle_avg_length">Avg cycle: %1$d days</string>
+    <string name="cycle_phase_menstrual">Menstrual</string>
+    <string name="cycle_phase_follicular">Follicular</string>
+    <string name="cycle_phase_ovulation">Ovulation</string>
+    <string name="cycle_phase_luteal">Luteal</string>
+
+    <!-- Home Dashboard Metric Labels -->
+    <string name="metric_steps">Steps</string>
+    <string name="metric_distance">Distance</string>
+    <string name="metric_active_calories">Active Calories</string>
+    <string name="metric_total_calories">Total Calories</string>
+    <string name="metric_active_minutes">Active Minutes</string>
+    <string name="metric_floors">Floors Climbed</string>
+    <string name="metric_avg_heart_rate">Avg Heart Rate</string>
+    <string name="metric_resting_heart_rate">Resting Heart Rate</string>
+    <string name="metric_hrv">HRV</string>
+    <string name="metric_stress">Stress</string>
+    <string name="metric_body_battery">Body Battery</string>
+    <string name="metric_spo2">Blood Oxygen (SpO2)</string>
+    <string name="metric_respiration">Respiration Rate</string>
+    <string name="metric_weight">Weight</string>
+    <string name="metric_sleep">Sleep</string>
+    <string name="metric_sleep_score">Sleep Score</string>
+    <string name="metric_exercise">Workouts</string>
+
+    <!-- Settings -->
+    <string name="settings_health_connect">Health Connect</string>
+    <string name="settings_grant_permissions">Grant Data Access</string>
+    <string name="settings_hc_manage_permissions">Health Connect Permissions</string>
+    <string name="settings_install_hc">Install Health Connect</string>
+    <string name="settings_hc_status_available">Available · %1$d/%2$d permissions granted</string>
+    <string name="settings_hc_status_not_installed">Health Connect is not installed (required on Android 13 and below)</string>
+    <string name="settings_hc_status_update_required">Health Connect needs an update from the Play Store</string>
+    <string name="settings_hc_status_not_supported">Health Connect is not supported on this device</string>
+    <string name="settings_hc_open_failed">Unable to open system permissions. Make sure Health Connect is installed and up to date.</string>
+    <string name="settings_store_open_failed">Unable to open the app store</string>
+    <string name="settings_hc_perm_all">Permissions granted. Vita can now read your health data.</string>
+    <string name="settings_hc_perm_partial">Partially granted. Some metrics may be missing; tap again to grant the rest.</string>
+    <string name="settings_hc_perm_denied">No permissions granted. Please allow Vita in the system dialog.</string>
+
+    <string name="settings_account_auth_title">Connected Accounts &amp; Imports</string>
+    <string name="settings_account_auth_subtitle">Connect Garmin directly or import an Apple Health export package</string>
+
+    <string name="settings_phone_sensor_title">Phone Step Sensor</string>
+    <string name="settings_phone_sensor_unavailable">No built-in step counter sensor found on this device</string>
+    <string name="settings_phone_sensor_running">Active · Automatically fills days that have no wearable data</string>
+    <string name="settings_phone_sensor_ready">Available · Requests Physical Activity permission when enabled</string>
+    <string name="settings_phone_sensor_note">Phone steps never overwrite same-day Garmin, Health Connect, or Apple Health records; they only fill missing days.</string>
+    <string name="settings_phone_sensor_enable">Enable Phone Step Counter</string>
+    <string name="settings_phone_sensor_disable">Stop Phone Step Counter</string>
+    <string name="settings_phone_sensor_started">Phone step tracking enabled. New steps will be recorded automatically.</string>
+    <string name="settings_phone_sensor_stopped">Phone step tracking stopped</string>
+    <string name="settings_phone_sensor_perm_required">Cannot start phone step sensor. Please allow Physical Activity in system permissions.</string>
+    <string name="settings_phone_sensor_perm_denied">Physical Activity permission denied; phone step sensor not started.</string>
+    <string name="settings_system_permissions">System App Permissions</string>
+    <string name="settings_sys_perm_open_failed">Unable to open system app settings</string>
+
+    <!-- AI Direct API (BYOK) -->
+    <string name="settings_ai_title">Direct AI API (BYOK)</string>
+    <string name="settings_ai_subtitle">Connect directly to an LLM provider over HTTPS with your own API key. Keys are encrypted locally per provider and never shared across presets.</string>
+    <string name="settings_ai_preset_qwen">Qwen</string>
+    <string name="settings_ai_preset_zhipu">Zhipu GLM</string>
+    <string name="settings_ai_preset_custom">Custom</string>
+    <string name="settings_ai_key_label">API Key</string>
+    <string name="settings_ai_key_placeholder">Enter API key for %1$s</string>
+    <string name="settings_ai_model_label">Model Name (Optional Override)</string>
+    <string name="settings_ai_model_default">Default: %1$s</string>
+    <string name="settings_ai_model_custom_hint">Enter model identifier</string>
+    <string name="settings_ai_base_url_label">HTTPS API Base URL (Optional Override)</string>
+    <string name="settings_ai_base_url_default">Default: %1$s</string>
+    <string name="settings_ai_https_hint">Only encrypted HTTPS (https://) endpoints are permitted; cleartext HTTP is blocked.</string>
+    <string name="settings_ai_https_error">API URL must be a valid HTTPS (https://) address. Cleartext HTTP is not allowed.</string>
+    <string name="settings_ai_save">Save API Settings</string>
+    <string name="settings_ai_saved">AI API settings saved securely</string>
+    <string name="settings_ai_test">Test Connection</string>
+    <string name="settings_ai_testing">Testing…</string>
+    <string name="settings_show_secret">Show key</string>
+    <string name="settings_hide_secret">Hide key</string>
+
+    <!-- Appearance, Units & General -->
+    <string name="settings_general_title">Appearance &amp; General</string>
+    <string name="settings_theme_title">Theme</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_unit_title">Units</string>
+    <string name="settings_unit_metric">Metric (km·kg)</string>
+    <string name="settings_unit_imperial">Imperial (mi·lb)</string>
+    <string name="settings_week_start_title">Start of Week</string>
+    <string name="settings_week_start_subtitle">Controls weekly stats charts and habit calendar layout.</string>
+    <string name="settings_week_monday">Monday</string>
+    <string name="settings_week_sunday">Sunday</string>
+    <string name="settings_weather_title">Automatic Weather</string>
+    <string name="settings_weather_subtitle">Queries Open-Meteo once daily using coarse (~11 km) location; off by default with zero location traffic.</string>
+    <string name="settings_weather_perm_denied">Location permission denied; automatic weather not enabled.</string>
+
+    <!-- Daily Goals & Stride -->
+    <string name="settings_goals_title">Daily Goals &amp; Stride Length</string>
+    <string name="settings_goals_subtitle">Used for daily target rings and phone step distance estimation.</string>
+    <string name="settings_goal_steps">Daily Step Goal</string>
+    <string name="settings_goal_steps_value">%1$d steps</string>
+    <string name="settings_goal_steps_range">Valid range: 1,000 – 100,000 steps</string>
+    <string name="settings_goal_calories">Active Calorie Goal</string>
+    <string name="settings_goal_calories_value">%1$d kcal</string>
+    <string name="settings_goal_calories_range">Valid range: 50 – 10,000 kcal</string>
+    <string name="settings_goal_exercise_minutes">Exercise Minutes Goal</string>
+    <string name="settings_goal_minutes_value">%1$d min</string>
+    <string name="settings_goal_minutes_range">Valid range: 5 – 600 min</string>
+    <string name="settings_goal_stride">Step Stride Length</string>
+    <string name="settings_goal_stride_value">%1$s m</string>
+    <string name="settings_goal_stride_range">Valid range: 0.30 – 1.50 m (default 0.72 m)</string>
+    <string name="settings_goal_saved">Goal updated</string>
+
+    <!-- Feature Preferences & Privacy -->
+    <string name="settings_features_privacy_title">Features &amp; Privacy</string>
+    <string name="settings_cycle_tracking_title">Menstrual Cycle Tracking</string>
+    <string name="settings_cycle_tracking_subtitle">When disabled, hides Cycle Tracking on the Log tab, excludes cycle data from AI analysis, and skips Health Connect menstruation permissions.</string>
+    <string name="settings_hide_night_walks_title">Filter Short Overnight Walks</string>
+    <string name="settings_hide_night_walks_subtitle">Hides very short, low-intensity auto-detected walking sessions between 00:00 and 05:00 without affecting daily step totals.</string>
+    <string name="settings_privacy_screen_title">Privacy Screen (Block Screenshots)</string>
+    <string name="settings_privacy_screen_subtitle">Hides app preview in system Recents and prevents screenshots or screen recording (FLAG_SECURE).</string>
+
+    <!-- Mood Reminders -->
+    <string name="settings_reminder_title">Mood Check-in Reminders</string>
+    <string name="settings_reminder_subtitle">Daily reminders to log your mood at any custom times you choose.</string>
+    <string name="settings_reminder_times_label">Reminder times (tap to remove)</string>
+    <string name="settings_reminder_add_time">Add Time</string>
+    <string name="settings_reminder_remove">Remove reminder time</string>
+    <string name="settings_reminder_pick_time_title">Pick Reminder Time</string>
+    <string name="settings_reminder_time_exists">This reminder time is already added</string>
+    <string name="settings_reminder_keep_one">Keep at least one reminder time</string>
+    <string name="settings_reminder_perm_denied">Notification permission denied; reminders cannot be shown.</string>
+
+    <!-- Home Metrics -->
+    <string name="settings_home_metrics_title">Home Dashboard Cards</string>
+    <string name="settings_home_metrics_subtitle">Choose which cards appear on the Today tab (keep at least one).</string>
+    <string name="settings_home_metrics_keep_one">Keep at least one dashboard card enabled</string>
+
+    <!-- Local Backup -->
+    <string name="settings_backup_title">Local Backup</string>
+    <string name="settings_backup_subtitle">Export or restore all local health records via the system file picker, with AES-256 passphrase encryption (recommended) or plaintext JSON.</string>
+    <string name="settings_backup_export">Export All Data (JSON)</string>
+    <string name="settings_backup_import">Import From Backup</string>
+    <string name="settings_backup_export_dialog_title">Choose Backup Format</string>
+    <string name="settings_backup_mode_encrypted">Encrypted Backup (Recommended)</string>
+    <string name="settings_backup_mode_encrypted_desc">Encrypts the archive with AES-256-GCM using your passphrase — safe for cloud drives or phone transfers.</string>
+    <string name="settings_backup_mode_plain">Plaintext JSON Backup</string>
+    <string name="settings_backup_mode_plain_warning">Warning: Plaintext JSON contains sensitive health, sleep, heart rate, and mood records readable by anyone with file access.</string>
+    <string name="settings_backup_passphrase_label">Backup passphrase</string>
+    <string name="settings_backup_passphrase_confirm">Confirm passphrase</string>
+    <string name="settings_backup_passphrase_too_short">Passphrase must be at least 4 characters</string>
+    <string name="settings_backup_passphrase_mismatch">Passphrases do not match</string>
+    <string name="settings_backup_passphrase_empty">Enter the backup passphrase</string>
+    <string name="settings_backup_passphrase_required">This backup is encrypted. Enter its passphrase.</string>
+    <string name="settings_backup_passphrase_wrong">Incorrect passphrase. Please try again.</string>
+    <string name="settings_backup_choose_location">Choose Destination</string>
+    <string name="settings_backup_decrypt_title">Decrypt Encrypted Backup</string>
+    <string name="settings_backup_decrypt_body">This file is an encrypted Vita backup. Enter the passphrase you set when exporting to decrypt and restore it.</string>
+    <string name="settings_backup_decrypt_confirm">Decrypt &amp; Import</string>
+    <string name="settings_backup_export_encrypted_ok">Encrypted backup exported successfully</string>
+    <string name="settings_backup_export_plain_ok">Plaintext JSON backup exported</string>
+    <string name="settings_backup_export_failed">Export failed. Check available storage and try again.</string>
+    <string name="settings_backup_import_ok">Imported %1$d records successfully</string>
+    <string name="settings_backup_import_too_large">Backup exceeds the 100 MB size limit and was rejected</string>
+    <string name="settings_backup_import_invalid">Invalid or corrupted backup file format</string>
+    <string name="settings_backup_import_io_error">Failed to read backup file. Please try again.</string>
+
+    <!-- About & Legal -->
+    <string name="settings_about">About Vita</string>
+    <string name="settings_about_body">Vita %1$s\nYour health records are stored locally on your device with no Vita cloud server. Optional network features only run when you enable or trigger them (BYOK HTTPS AI, Open-Meteo coarse weather, Garmin sync, GitHub update checks).\n\nBackground sync: incremental refresh every 3 hours.</string>
+    <string name="settings_privacy_legal_title">Privacy Policy, Permissions &amp; Legal</string>
+    <string name="settings_privacy_legal_subtitle">Local storage details, Health Connect permission rationale, network boundaries &amp; MIT license</string>
+
+    <!-- Danger Zone: Clear All Data -->
+    <string name="settings_danger_zone_title">Danger Zone</string>
+    <string name="settings_clear_all_data">Clear All Data</string>
+    <string name="settings_clear_all_data_subtitle">Permanently erase all local health tables, preferences, encrypted AI API keys, cached update APKs, and sign out connected accounts.</string>
+    <string name="settings_clear_all_step1_title">Clear all local data?</string>
+    <string name="settings_clear_all_step1_body">This will permanently delete:\n• All local health, sleep, heart rate, workout, cycle, mood, habit, and weather database records\n• All app preferences and daily goals\n• All encrypted AI API keys\n• Cached APK updates and connected Garmin login sessions\n\nExport an encrypted backup above before continuing if you wish to keep your records.</string>
+    <string name="settings_clear_all_continue">Continue</string>
+    <string name="settings_clear_all_step2_title">Final Confirmation: Permanent Wipe</string>
+    <string name="settings_clear_all_step2_body">Vita will reset to a fresh first-launch state. Any records not backed up will be lost permanently.</string>
+    <string name="settings_clear_all_checkbox">I understand this cannot be undone and I have backed up any data I need</string>
+    <string name="settings_clear_all_confirm_final">Permanently Erase Everything</string>
+    <string name="settings_clear_all_data_done">All local data cleared and app reset</string>
+
+    <!-- GitHub App Updates -->
+    <string name="update_title">App Updates</string>
+    <string name="update_current_version">Current version: %1$s</string>
+    <string name="update_description">Download releases from GitHub, verify signature and SHA-256 checksum, and install in place while keeping local data.</string>
+    <string name="update_check">Check for Updates</string>
+    <string name="update_checking">Checking GitHub releases…</string>
+    <string name="update_latest">You are up to date</string>
+    <string name="update_available">Update available: %1$s · %2$s MB</string>
+    <string name="update_download">Download Update</string>
+    <string name="update_downloading">Downloading: %1$d%%</string>
+    <string name="update_download_ready">Download verified. Signature matches this build and is ready to install.</string>
+    <string name="update_install">Tap to Install Update</string>
+    <string name="update_allow_install">Allow Vita to Install Updates</string>
+    <string name="update_install_permission_description">First-time updates require allowing unknown-app installs for Vita in system settings; return here and tap Install.</string>
+    <string name="update_retry_download">Retry Download</string>
+    <string name="update_release_notes">Release Notes</string>
+    <string name="update_error_not_configured">Update repository is not configured.</string>
+    <string name="update_error_no_release">No published GitHub release found yet.</string>
+    <string name="update_error_network">Cannot reach GitHub. Check your network and try again.</string>
+    <string name="update_error_rate_limited">GitHub rate limit reached. Try again later.</string>
+    <string name="update_error_invalid_release">Release metadata is incomplete and cannot be installed safely.</string>
+    <string name="update_error_wrong_package">Package ID mismatch; update blocked to protect your data.</string>
+    <string name="update_error_wrong_signature">Signing certificate does not match current install; update blocked.</string>
+    <string name="update_error_wrong_version">Version code is invalid or not newer than the installed build.</string>
+    <string name="update_error_corrupt_download">Checksum verification failed. Please download again.</string>
+    <string name="update_error_invalid_apk">Unreadable APK archive. Download again or contact the maintainer.</string>
+    <string name="update_error_install_permission">Allow Vita to install apps first, then tap Install Update again.</string>
+    <string name="update_error_installer">Unable to launch the Android package installer.</string>
+
+    <!-- Privacy Policy, Permission Rationale & Legal -->
+    <string name="permission_rationale_title">Why Vita Requests These Permissions</string>
+    <string name="permission_rationale_body">Vita reads and stores your health data locally on your device by default for charts and daily summaries, with no Vita telemetry or cloud server. Network requests happen only for optional features you explicitly enable or trigger (BYOK HTTPS AI, Open-Meteo coarse weather, Garmin sync, or GitHub update checks). You can export encrypted backups or erase all local data at any time.</string>
+
+    <string name="privacy_legal_title">Privacy &amp; Legal</string>
+    <string name="privacy_section_storage_title">Local-First Storage &amp; Privacy</string>
+    <string name="privacy_section_storage_summary">Vita is designed around local ownership with no proprietary accounts, analytics, or ad SDKs.</string>
+    <string name="privacy_section_storage_b1">All health, sleep, heart rate, workout, cycle, habit, and mood records live in an on-device Room SQLite database.</string>
+    <string name="privacy_section_storage_b2">Android Auto Backup and automatic cloud device-transfer are explicitly disabled (allowBackup=false) so sensitive health records and encrypted credentials are never silently copied.</string>
+    <string name="privacy_section_storage_b3">Per-provider AI API keys are stored encrypted via Android Keystore; JSON exports support AES-256-GCM passphrase encryption, and Settings provides one-click Clear All Data.</string>
+
+    <string name="privacy_section_hc_title">Health Connect Permission Rationale</string>
+    <string name="privacy_section_hc_b1">Activity &amp; Workouts (Read): Steps, distance, active/total calories, exercise sessions, and floors climbed for Today cards and multi-period charts.</string>
+    <string name="privacy_section_hc_b2">Vitals &amp; Sleep (Read): Heart rate, resting heart rate, sleep stages, and weight for readiness scores, sleep detail, and anomaly alerts.</string>
+    <string name="privacy_section_hc_b3">Optional Menstrual Cycle (Read &amp; Write): Reads menstruation records for cycle views and writes manual entries back to Health Connect. Turning off Cycle Tracking in Settings skips all menstruation permissions.</string>
+    <string name="privacy_section_hc_note">Vita requests only the Health Connect record types actively used by enabled features and never modifies fitness data written by other apps.</string>
+
+    <string name="privacy_section_network_title">Complete Network Data Boundaries</string>
+    <string name="privacy_section_network_summary">These four network integrations are completely optional and stay idle unless you enable or trigger them:</string>
+    <string name="privacy_section_network_b1">Optional BYOK Direct HTTPS AI: Only when you supply an API key, accept consent, and trigger analysis, Vita sends selected date-range health summaries and mood notes over HTTPS directly to your chosen provider.</string>
+    <string name="privacy_section_network_b2">Optional Open-Meteo Weather: Off by default. When enabled with coarse location permission, sends rounded (~11 km) coordinates once per day to fetch local weather.</string>
+    <string name="privacy_section_network_b3">Optional Garmin Sync: Connects to garmin.cn or garmin.com only when you explicitly sign in; session credentials remain encrypted on device.</string>
+    <string name="privacy_section_network_b4">Optional GitHub Update Checks: Triggered only when you tap Check for Updates; downloads are verified against SHA-256 hashes and signing certificates before installation.</string>
+
+    <string name="privacy_section_medical_title">Medical &amp; Non-Contraceptive Disclaimer</string>
+    <string name="privacy_section_medical_summary">Please read carefully before relying on scores, insights, or cycle estimates:</string>
+    <string name="privacy_section_medical_b1">Readiness scores, anomaly alerts, trend views, and AI insights are for personal wellness reflection only and do not constitute medical advice, diagnosis, or treatment.</string>
+    <string name="privacy_section_medical_b2">Menstrual cycle phases and predicted start dates are statistical estimates and MUST NOT be used for contraception, birth control, or fertility planning.</string>
+    <string name="privacy_section_medical_b3">Always consult a qualified healthcare professional for medical symptoms, conditions, or health decisions.</string>
+
+    <string name="privacy_section_legal_title">Third-Party Trademarks &amp; Open-Source License</string>
+    <string name="privacy_section_legal_summary">Vita %1$s is an independent open-source project released under the MIT License.</string>
+    <string name="privacy_section_legal_b1">MIT License: Provided \"as is\", without warranty of any kind. See the repository LICENSE file for full terms.</string>
+    <string name="privacy_section_legal_b2">Trademarks: Garmin, Apple, Samsung, Xiaomi, Fitbit, and Google Health Connect are trademarks of their respective owners. Vita is not affiliated with or endorsed by any of them.</string>
+
+    <!-- ─── Onboarding & Help Center ─── -->
+    <string name="settings_help_entry_title">Onboarding &amp; Help Center</string>
+    <string name="settings_help_entry_subtitle">Replay the walkthrough or browse guides on sync, encrypted backup, and FAQs</string>
+
+    <!-- Onboarding Common Actions -->
+    <string name="onboarding_step_progress">%1$d / %2$d</string>
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_prev">Back</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_get_started">Get Started</string>
+    <string name="onboarding_replay_done">Done</string>
+    <string name="onboarding_go_account_auth">Connect Accounts</string>
+
+    <!-- Onboarding Slide 1 -->
+    <string name="onboarding_slide_1_tag">Local-First · Multi-Source</string>
+    <string name="onboarding_slide_1_title">Keep Your Health Data on Your Device</string>
+    <string name="onboarding_slide_1_subtitle">Vita brings wearable and phone metrics together into one private, on-device health hub.</string>
+    <string name="onboarding_slide_1_point_1">Aggregate steps, heart rate, sleep, and workouts from Garmin, Samsung, Xiaomi, and more via Health Connect.</string>
+    <string name="onboarding_slide_1_point_2">Sync directly with Garmin, import Apple Health archives, and optionally fill missing days using your phone step sensor.</string>
+    <string name="onboarding_slide_1_point_3">Explore daily, weekly, monthly, and yearly charts while keeping routine health records locally on your phone.</string>
+
+    <!-- Onboarding Slide 2 -->
+    <string name="onboarding_slide_2_tag">Data Sources</string>
+    <string name="onboarding_slide_2_title">Connect Your Watch &amp; History in Minutes</string>
+    <string name="onboarding_slide_2_subtitle">Open Settings from the top-right gear on Today to authorize the data sources you use.</string>
+    <string name="onboarding_slide_2_point_1">Health Connect: Built into Android 14+; on Android 13 and below, install it first and grant read access.</string>
+    <string name="onboarding_slide_2_point_2">Garmin Direct Sync: Sign in to China (garmin.cn) or Global (garmin.com) independently under Connected Accounts.</string>
+    <string name="onboarding_slide_2_point_3">Sync the past week, month, year, or full history with foreground protection and automatic 3-hour incremental updates.</string>
+
+    <!-- Onboarding Slide 3 -->
+    <string name="onboarding_slide_3_tag">Today &amp; Deep Analytics</string>
+    <string name="onboarding_slide_3_title">Daily Readiness &amp; Long-Term Curves</string>
+    <string name="onboarding_slide_3_subtitle">Today highlights recovery and daily status; Data offers searchable calendars and editable workout details.</string>
+    <string name="onboarding_slide_3_point_1">Customize dashboard cards (steps, HRV, stress, SpO2, Body Battery, sleep, and more) in Settings.</string>
+    <string name="onboarding_slide_3_point_2">Sleep sessions are attributed to wake-up date to prevent overnight drift; tap cards for detailed stage and energy charts.</string>
+    <string name="onboarding_slide_3_point_3">Edit workout titles, categories, or notes locally without future syncs overwriting your changes.</string>
+
+    <!-- Onboarding Slide 4 -->
+    <string name="onboarding_slide_4_tag">Daily Logging · Optional AI</string>
+    <string name="onboarding_slide_4_title">Track Habits, Mood &amp; Cycle — Add AI on Demand</string>
+    <string name="onboarding_slide_4_subtitle">Log your daily rhythm on the Log tab and optionally unlock cross-metric AI insights on Today and Trends.</string>
+    <string name="onboarding_slide_4_point_1">Optional Cycle Tracking: Log periods and symptoms with phase estimates (can be disabled anytime in Settings; not for medical or contraceptive use).</string>
+    <string name="onboarding_slide_4_point_2">Habits &amp; Mood Journal: Check in daily, backfill missed days, and schedule custom reminder times.</string>
+    <string name="onboarding_slide_4_point_3">Optional Direct AI API: Bring your own API key over HTTPS to major LLM providers, encrypted locally per preset.</string>
+    <string name="onboarding_slide_4_note">Privacy note: Routine records stay on your device. Only after your consent and manual tap are selected date-range summaries and mood notes sent over HTTPS to your chosen AI provider.</string>
+
+    <!-- Onboarding Slide 5 -->
+    <string name="onboarding_slide_5_tag">Full Control · Encrypted Backup</string>
+    <string name="onboarding_slide_5_title">Your Data, Always Portable &amp; Encrypted</string>
+    <string name="onboarding_slide_5_subtitle">Export encrypted or plaintext JSON archives anytime via Android\'s system file picker.</string>
+    <string name="onboarding_slide_5_point_1">Create AES-256 passphrase-encrypted backups (recommended) or plaintext JSON backups under Settings → Local Backup.</string>
+    <string name="onboarding_slide_5_point_2">Archives include health snapshots, sleep, heart rate, workouts, cycle, mood, habits, and Garmin raw records — and Settings also supports one-click Clear All Data.</string>
+    <string name="onboarding_slide_5_point_3">Check verified GitHub releases in Settings to upgrade safely in place without losing local data.</string>
+    <string name="onboarding_slide_5_note">Note: Backups intentionally exclude account tokens, AI API keys, and app preferences; reconfigure those on a new phone.</string>
+
+    <!-- Help Center -->
+    <string name="help_title">Help Center</string>
+    <string name="help_back">Back</string>
+    <string name="help_hero_title">Walkthrough &amp; User Guide</string>
+    <string name="help_hero_subtitle">Replay the 5-slide walkthrough or browse topics on sync, features, encrypted backup, and FAQs.</string>
+    <string name="help_replay_onboarding">Replay Walkthrough</string>
+    <string name="help_expand_all">Expand All</string>
+    <string name="help_collapse_all">Collapse All</string>
+
+    <!-- Help Categories -->
+    <string name="help_cat_quick_start">Quick Start</string>
+    <string name="help_cat_quick_start_sub">Three steps to connect your sources and start tracking</string>
+    <string name="help_cat_sync">Data Sync</string>
+    <string name="help_cat_sync_sub">Health Connect, Garmin direct sync, Apple Health import &amp; background updates</string>
+    <string name="help_cat_features">Features</string>
+    <string name="help_cat_features_sub">Today dashboard, analytics, daily logging, and optional BYOK AI</string>
+    <string name="help_cat_backup">Backup &amp; Reset</string>
+    <string name="help_cat_backup_sub">AES-256 encrypted backups, scope, Clear All Data &amp; safe updates</string>
+    <string name="help_cat_faq">FAQ</string>
+    <string name="help_cat_faq_sub">Troubleshooting missing data, sync reliability, workout categories &amp; privacy</string>
+
+    <!-- Quick Start 3 Steps -->
+    <string name="help_qs_step_label">Step %1$d</string>
+    <string name="help_qs_step_1_title">Grant Health Connect or Sign In to Garmin</string>
+    <string name="help_qs_step_1_desc">Authorize Health Connect at the top of Settings (for Garmin, Samsung, Xiaomi, etc.), or open Connected Accounts to sign in to Garmin China/Global for deeper metrics such as HRV, stress, and Body Battery.</string>
+    <string name="help_qs_step_1_action">Open Connected Accounts</string>
+    <string name="help_qs_step_2_title">Run Your First Sync</string>
+    <string name="help_qs_step_2_desc">Tap the sync button on Today and pick Week, Month, Year, or All History. Switching tabs will not interrupt an active sync.</string>
+    <string name="help_qs_step_3_title">Personalize Goals, Theme &amp; Daily Logging</string>
+    <string name="help_qs_step_3_desc">Adjust dark/light theme, metric/imperial units, daily goals, dashboard cards, and reminder times in Settings. Use the four bottom tabs (Today, Log, Data, Trends) and reach Settings anytime via Today\'s top-right gear.</string>
+    <string name="help_qs_nav_overview_title">Navigation Overview</string>
+    <string name="help_qs_nav_overview_body">Today: Readiness score, customizable metric cards, daily workouts &amp; sync\nLog: Habits, mood journal &amp; optional cycle tracking\nData: Calendar browser, Day/Week/Month/Year/All charts &amp; workout details\nTrends: Optional multi-period AI insights\nSettings: Top-right gear icon on the Today tab</string>
+
+    <!-- Sync Guide -->
+    <string name="help_sync_hc_title">Health Connect Setup (Android 13 vs 14+)</string>
+    <string name="help_sync_hc_summary">System-level hub connecting multi-brand watches and fitness apps</string>
+    <string name="help_sync_hc_b1">Android 14+ includes Health Connect natively; tap Grant Data Access in Settings.</string>
+    <string name="help_sync_hc_b2">On Android 13 and below, install or update Health Connect from the Play Store first.</string>
+    <string name="help_sync_hc_b3">Enable Health Connect write permissions inside your watch companion app (Garmin Connect, Samsung Health, Mi Fitness, etc.).</string>
+    <string name="help_sync_hc_tip">Tip: Vita only requests permissions for active features; disabling Cycle Tracking in Settings automatically skips all menstruation permissions.</string>
+
+    <string name="help_sync_garmin_title">Garmin Direct Sync &amp; Regions</string>
+    <string name="help_sync_garmin_summary">Independent support for China (garmin.cn) and Global (garmin.com)</string>
+    <string name="help_sync_garmin_b1">Both regions work independently with email/password and MFA verification; tokens are stored encrypted locally.</string>
+    <string name="help_sync_garmin_b2">Choose Week, Month, Year, or All History from either Connected Accounts or Today\'s sync menu.</string>
+    <string name="help_sync_garmin_b3">Already-archived historical days are skipped automatically on repeat syncs while today and the past two days always refresh.</string>
+    <string name="help_sync_garmin_tip">Tip: You can cancel a running sync anytime without losing already-saved days.</string>
+
+    <string name="help_sync_apple_phone_title">Apple Health Import &amp; Phone Step Fallback</string>
+    <string name="help_sync_apple_phone_summary">Migrate iPhone history and cover watch-free days</string>
+    <string name="help_sync_apple_phone_b1">Apple Health: Export all data from iPhone Health to obtain export.zip, then import it under Connected Accounts.</string>
+    <string name="help_sync_apple_phone_b2">Phone step sensor: Enable it in Settings and grant Physical Activity permission to estimate steps, distance (using your stride setting), and active calories.</string>
+    <string name="help_sync_apple_phone_b3">Smart priority: Phone steps only fill dates without wearable records and never overwrite Garmin, Health Connect, or Apple Health data.</string>
+
+    <string name="help_sync_bg_title">Foreground Protection &amp; Scheduled Sync</string>
+    <string name="help_sync_bg_summary">Resilient long imports and automatic background refreshes</string>
+    <string name="help_sync_bg_b1">Manual syncs run in an app-scoped coordinator with a foreground service notification so screen lock or tab changes do not cancel them.</string>
+    <string name="help_sync_bg_b2">Background WorkManager refreshes run every 3 hours when connected to the network.</string>
+    <string name="help_sync_bg_tip">Tip: If aggressive battery optimization interrupts large history imports, allow unrestricted background usage and notifications for Vita.</string>
+
+    <!-- Feature Guide -->
+    <string name="help_feat_today_title">Today Dashboard &amp; Sleep Attribution</string>
+    <string name="help_feat_today_summary">Readiness score, customizable cards, and wake-date sleep logic</string>
+    <string name="help_feat_today_b1">Switch dates at the top or jump back to today to review readiness scores, daily briefs, anomaly notices, and key vitals.</string>
+    <string name="help_feat_today_b2">Toggle visible cards in Settings → Home Dashboard Cards (at least 1 required) and tap Body Battery, Sleep, or Workouts for detail screens.</string>
+    <string name="help_feat_today_b3">Sleep sessions are attributed to the wake-up date so overnight sleep always aligns with the morning you woke up.</string>
+
+    <string name="help_feat_stats_title">Data Calendar, Multi-Period Charts &amp; Workout Editing</string>
+    <string name="help_feat_stats_summary">Day/Week/Month/Year/All views, full Garmin archives &amp; persistent local edits</string>
+    <string name="help_feat_stats_b1">The top calendar highlights days with real records and links directly to full archived daily telemetry.</string>
+    <string name="help_feat_stats_b2">Switch between Day, Week, Month, Year, and All views; choose Monday or Sunday week start in Settings.</string>
+    <string name="help_feat_stats_b3">Tap any workout to inspect heart rate graphs and customize title, category, notes, or delete/hide it — edits survive future syncs.</string>
+
+    <string name="help_feat_life_title">Log Tab: Habits, Mood &amp; Optional Cycle</string>
+    <string name="help_feat_life_summary">Fast active check-ins for daily personal patterns</string>
+    <string name="help_feat_life_b1">Habits: Create custom daily habits with ✓/× check-ins and review 1D/7D/4W/12W streaks or backfill past days.</string>
+    <string name="help_feat_life_b2">Mood Journal: Log mood tags, custom moods, and notes; add or remove any custom reminder times in Settings.</string>
+    <string name="help_feat_life_b3">Optional Cycle Tracking: Record periods, spotting, and symptoms with statistical phase estimates (wellness reference only, not for contraception or medical diagnosis). Disable anytime in Settings → Features &amp; Privacy.</string>
+
+    <string name="help_feat_ai_title">Trends Tab &amp; Optional BYOK AI</string>
+    <string name="help_feat_ai_summary">On-demand daily and long-term insights under your control</string>
+    <string name="help_feat_ai_b1">Today supports Daily AI Briefs and Trends supports Quarter, Year, and All-Time analyses with per-range local caching.</string>
+    <string name="help_feat_ai_b2">Configure your provider preset or custom HTTPS URL and own API key under Settings → Direct AI API (BYOK); keys are encrypted locally per provider.</string>
+    <string name="help_feat_ai_b3">Data boundary: Routine records stay on device. Only after you consent and manually run analysis are selected date-range summaries and mood notes sent over HTTPS to your chosen model provider.</string>
+    <string name="help_feat_ai_tip">Tip: Automatic weather is also off by default and only sends coarse (~11 km) coordinates to Open-Meteo if you enable it.</string>
+
+    <!-- Backup & Reset -->
+    <string name="help_backup_flow_title">Encrypted Export &amp; Restore via File Picker</string>
+    <string name="help_backup_flow_summary">AES-256-GCM passphrase encryption or plaintext JSON, completely offline</string>
+    <string name="help_backup_flow_b1">Export: Go to Settings → Local Backup → Export All Data (JSON), choose AES-256 Encrypted Backup (recommended) or Plaintext JSON, and pick a destination via Android SAF.</string>
+    <string name="help_backup_flow_b2">Restore: Tap Import From Backup and choose your archive. Encrypted backups automatically prompt for your passphrase and verify authenticity before restoring.</string>
+    <string name="help_backup_flow_b3">Android Auto Backup and automatic cloud device-transfer are disabled so you stay in full control of where copies live.</string>
+
+    <string name="help_backup_scope_title">Backup Scope &amp; Clear All Data</string>
+    <string name="help_backup_scope_summary">Clear separation between exported health data, local secrets, and full wipe</string>
+    <string name="help_backup_scope_b1">Included: Daily snapshots, sleep, heart rate, workouts &amp; local edits, Body Battery, Garmin raw archives, cycle logs, moods &amp; custom moods, habits &amp; check-ins, weather, and sync markers.</string>
+    <string name="help_backup_scope_b2">Excluded: Garmin session credentials, per-provider encrypted AI API keys, theme/unit/goal preferences, week start day, and reminder schedules.</string>
+    <string name="help_backup_scope_b3">Clear All Data: Use the Danger Zone in Settings (with two-step confirmation) to wipe all local Room tables, preferences, encrypted API keys, cached updates, and sign out connected Garmin accounts.</string>
+    <string name="help_backup_scope_tip">Tip: After restoring on a new phone, re-authorize Health Connect, sign in to connected accounts, and review your preferences.</string>
+
+    <string name="help_backup_update_title">App Updates &amp; Data Safety</string>
+    <string name="help_backup_update_summary">Signature-verified in-place updates preserve local data</string>
+    <string name="help_backup_update_b1">Check GitHub releases under Settings → App Updates; Vita verifies package name, version code, SHA-256 hash, and signing certificate before installation.</string>
+    <string name="help_backup_update_b2">Install directly over the existing app to keep all local data — never uninstall Vita first.</string>
+    <string name="help_backup_update_b3">Export an encrypted backup before major upgrades or switching devices for extra safety.</string>
+
+    <!-- FAQ -->
+    <string name="help_faq_1_q">Why do some days show no data or empty steps/calories?</string>
+    <string name="help_faq_1_a">Verify that your sync range covers those dates and that your watch companion app has synced. When a watch isn\'t worn, devices often emit baseline-BMR-only ghost entries; Vita filters these out so charts and calendars stay accurate.</string>
+
+    <string name="help_faq_2_q">What if Health Connect is unavailable or tapping Grant does nothing?</string>
+    <string name="help_faq_2_a">On Android 14+, search System Settings for Health Connect → App permissions → Vita. On Android 13 and below, install or update Health Connect from the Play Store. Even without Health Connect, you can sync directly with Garmin, import Apple Health exports, or use your phone step sensor.</string>
+
+    <string name="help_faq_3_q">Why does a large Garmin sync feel slow or pause when the screen locks?</string>
+    <string name="help_faq_3_a">First-time 1-year or full-history syncs fetch multiple telemetry endpoints. Allow notifications and unrestricted battery/background execution for Vita so the foreground service stays alive. Archived historical days are skipped automatically on later syncs.</string>
+
+    <string name="help_faq_4_q">Why are some walks categorized as Intensity Workout, or how do I filter overnight short walks?</string>
+    <string name="help_faq_4_a">To separate casual strolls from intense sessions, high-heart-rate, high-calorie, or steep walks are classified as Intensity Workout. To hide very short low-intensity auto-walks between 00:00 and 05:00, toggle Filter Short Overnight Walks under Settings → Features &amp; Privacy. You can also recategorize any workout on its detail screen.</string>
+
+    <string name="help_faq_5_q">How do I edit a workout\'s title, category, notes, or delete an accidental entry?</string>
+    <string name="help_faq_5_a">Tap any workout on Today or Data to open its detail view, where you can rename it, change its category, add notes, or delete/hide it. All local edits are preserved across future Garmin and Health Connect syncs.</string>
+
+    <string name="help_faq_6_q">Does Vita upload my health data to the cloud? How does AI privacy work?</string>
+    <string name="help_faq_6_a">Routine health, sleep, workout, cycle, habit, and mood records remain in your phone\'s local database — Vita has no cloud account or tracking server. Optional network features stay off unless you use them: Direct HTTPS AI sends selected range summaries and mood notes to your chosen provider only after you add an API key, accept consent, and run analysis; Automatic Weather sends coarse (~11 km) coordinates to Open-Meteo only when enabled; Garmin sync and GitHub update checks run only on demand. See Settings → Privacy Policy, Permissions &amp; Legal for full details.</string>
+</resources>

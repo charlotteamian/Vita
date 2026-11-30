@@ -19,8 +19,6 @@ import com.vita.healthtracker.data.weather.OpenMeteoClient
 import com.vita.healthtracker.data.weather.WeatherSyncManager
 import com.vita.healthtracker.data.ai.AiInsightManager
 import com.vita.healthtracker.data.ai.DirectApiInsightProvider
-import com.vita.healthtracker.data.ai.LanBridgeInsightProvider
-import com.vita.healthtracker.data.ai.ModeRoutingInsightProvider
 import com.vita.healthtracker.data.apple.AppleHealthImporter
 import com.vita.healthtracker.data.garmin.GarminAuthClient
 import com.vita.healthtracker.data.garmin.GarminDataFetcher
@@ -54,6 +52,7 @@ interface AppContainer {
     val weatherSyncManager: WeatherSyncManager
     val reminderScheduler: ReminderScheduler
     val appUpdateManager: AppUpdateManager
+    val dataResetManager: DataResetManager
 }
 
 class DefaultAppContainer(context: Context) : AppContainer {
@@ -107,7 +106,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
     }
 
     override val stepSensorManager: StepSensorManager by lazy {
-        StepSensorManager(appContext, database.dailyHealthDao())
+        StepSensorManager(appContext, database.dailyHealthDao(), settingsPreferences)
     }
 
     override val appleHealthImporter: AppleHealthImporter by lazy {
@@ -139,11 +138,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             context = appContext,
             scope = appScope,
             prefs = settingsPreferences,
-            provider = ModeRoutingInsightProvider(
-                prefs = settingsPreferences,
-                lan = LanBridgeInsightProvider(settingsPreferences),
-                api = directApiInsightProvider,
-            ),
+            provider = directApiInsightProvider,
             healthRepo = healthRepository,
             habitRepo = habitRepository,
             moodRepo = moodRepository,
@@ -183,5 +178,15 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val appUpdateManager: AppUpdateManager by lazy {
         AppUpdateManager(appContext, appScope)
+    }
+
+    override val dataResetManager: DataResetManager by lazy {
+        DataResetManager(
+            context = appContext,
+            database = database,
+            settingsPreferences = settingsPreferences,
+            stepSensorManager = stepSensorManager,
+            garminAuthClient = garminAuthClient,
+        )
     }
 }

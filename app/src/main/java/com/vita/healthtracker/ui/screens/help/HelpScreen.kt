@@ -84,15 +84,10 @@ import com.vita.healthtracker.domain.HelpFaqItem
 import com.vita.healthtracker.domain.HelpGuideCard
 import com.vita.healthtracker.domain.HelpQuickAction
 import com.vita.healthtracker.domain.QuickStartStep
+import com.vita.healthtracker.ui.theme.LocalVitaDarkTheme
 import com.vita.healthtracker.ui.theme.VitaActive
-import com.vita.healthtracker.ui.theme.VitaBackground
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
-import com.vita.healthtracker.ui.theme.VitaOutline
-import com.vita.healthtracker.ui.theme.VitaPrimary
-import com.vita.healthtracker.ui.theme.VitaSecondary
-import com.vita.healthtracker.ui.theme.VitaSurface
-import com.vita.healthtracker.ui.theme.VitaTertiary
+import com.vita.healthtracker.ui.theme.VitaLightActive
 import com.vita.healthtracker.ui.theme.VitaTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -122,9 +117,10 @@ internal fun HelpCenterContent(
     var expandedIds by remember(selectedCategory) {
         mutableStateOf(HelpCenterCatalog.defaultExpandedIdsFor(selectedCategory))
     }
+    val scheme = MaterialTheme.colorScheme
 
     Scaffold(
-        containerColor = VitaBackground,
+        containerColor = scheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
@@ -145,8 +141,8 @@ internal fun HelpCenterContent(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
-                    titleContentColor = MaterialTheme.colorScheme.onBackground,
-                    navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
+                    titleContentColor = scheme.onBackground,
+                    navigationIconContentColor = scheme.onBackground,
                 ),
             )
         },
@@ -159,10 +155,10 @@ internal fun HelpCenterContent(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // ─── 顶部 Hero 卡片: 重温新手教程 ───
+            // ─── Top Hero Card: Replay Onboarding ───
             HelpHeroCard(onReplayOnboarding = onReplayOnboarding)
 
-            // ─── 分类切换标签 ───
+            // ─── Category Selector Chips ───
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -194,21 +190,21 @@ internal fun HelpCenterContent(
                             selectedContainerColor = accent.copy(alpha = 0.20f),
                             selectedLabelColor = accent,
                             selectedLeadingIconColor = accent,
-                            containerColor = VitaSurface,
-                            labelColor = VitaOnSurfaceMuted,
-                            iconColor = VitaOnSurfaceMuted,
+                            containerColor = scheme.surface,
+                            labelColor = scheme.onSurfaceVariant,
+                            iconColor = scheme.onSurfaceVariant,
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = selected,
-                            borderColor = VitaOutline.copy(alpha = 0.7f),
+                            borderColor = scheme.outline.copy(alpha = 0.7f),
                             selectedBorderColor = accent.copy(alpha = 0.45f),
                         ),
                     )
                 }
             }
 
-            // ─── 当前分类导语 + 展开/收起控制 ───
+            // ─── Category Summary + Expand/Collapse Control ───
             val allCategoryIds = remember(selectedCategory) {
                 HelpCenterCatalog.expandableIdsFor(selectedCategory)
             }
@@ -222,7 +218,7 @@ internal fun HelpCenterContent(
                 Text(
                     text = stringResource(selectedCategory.subtitleRes),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
                 if (allCategoryIds.isNotEmpty()) {
@@ -243,7 +239,7 @@ internal fun HelpCenterContent(
                 }
             }
 
-            // ─── 分类主体内容 ───
+            // ─── Category Content ───
             AnimatedContent(
                 targetState = selectedCategory,
                 transitionSpec = {
@@ -289,6 +285,7 @@ internal fun HelpCenterContent(
 private fun HelpHeroCard(
     onReplayOnboarding: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -296,7 +293,7 @@ private fun HelpHeroCard(
             .background(VitaGradients.primaryAccent)
             .border(
                 width = 1.dp,
-                color = VitaPrimary.copy(alpha = 0.35f),
+                color = scheme.primary.copy(alpha = 0.35f),
                 shape = RoundedCornerShape(20.dp),
             )
             .padding(20.dp),
@@ -311,12 +308,12 @@ private fun HelpHeroCard(
                     modifier = Modifier
                         .size(50.dp)
                         .clip(CircleShape)
-                        .background(VitaGradients.iconGlow(VitaPrimary)),
+                        .background(VitaGradients.iconGlow(scheme.primary)),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.AutoStories,
                         contentDescription = null,
-                        tint = VitaPrimary,
+                        tint = scheme.primary,
                         modifier = Modifier.size(26.dp),
                     )
                 }
@@ -327,12 +324,12 @@ private fun HelpHeroCard(
                     Text(
                         text = stringResource(R.string.help_hero_title),
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = scheme.onSurface,
                     )
                     Text(
                         text = stringResource(R.string.help_hero_subtitle),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                     )
                 }
             }
@@ -344,8 +341,8 @@ private fun HelpHeroCard(
                     .height(46.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = VitaPrimary,
-                    contentColor = VitaBackground,
+                    containerColor = scheme.primary,
+                    contentColor = scheme.onPrimary,
                 ),
             ) {
                 Icon(
@@ -368,6 +365,7 @@ private fun QuickStartSection(
     steps: List<QuickStartStep>,
     onAction: (HelpQuickAction) -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         steps.forEach { step ->
             Box(
@@ -377,7 +375,7 @@ private fun QuickStartSection(
                     .background(VitaGradients.cardSurface)
                     .border(
                         width = 1.dp,
-                        color = VitaOutline.copy(alpha = 0.65f),
+                        color = scheme.outline.copy(alpha = 0.65f),
                         shape = RoundedCornerShape(18.dp),
                     )
                     .padding(18.dp),
@@ -389,15 +387,15 @@ private fun QuickStartSection(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = VitaPrimary.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, VitaPrimary.copy(alpha = 0.4f)),
+                            color = scheme.primary.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.4f)),
                             modifier = Modifier.size(34.dp),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     text = step.number.toString(),
                                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = VitaPrimary,
+                                    color = scheme.primary,
                                 )
                             }
                         }
@@ -405,12 +403,12 @@ private fun QuickStartSection(
                             Text(
                                 text = stringResource(R.string.help_qs_step_label, step.number),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = VitaPrimary,
+                                color = scheme.primary,
                             )
                             Text(
                                 text = stringResource(step.titleRes),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = scheme.onSurface,
                             )
                         }
                     }
@@ -418,25 +416,25 @@ private fun QuickStartSection(
                     Text(
                         text = stringResource(step.descriptionRes),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = scheme.onSurfaceVariant,
                     )
 
                     if (step.action != null && step.actionLabelRes != null) {
                         OutlinedButton(
                             onClick = { onAction(step.action) },
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, VitaPrimary.copy(alpha = 0.45f)),
+                            border = BorderStroke(1.dp, scheme.primary.copy(alpha = 0.45f)),
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.AccountCircle,
                                 contentDescription = null,
-                                tint = VitaPrimary,
+                                tint = scheme.primary,
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = stringResource(step.actionLabelRes),
-                                color = VitaPrimary,
+                                color = scheme.primary,
                             )
                         }
                     }
@@ -444,7 +442,7 @@ private fun QuickStartSection(
             }
         }
 
-        // ─── 页面结构速览卡片 ───
+        // ─── Navigation Overview Card ───
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -452,7 +450,7 @@ private fun QuickStartSection(
                 .background(VitaGradients.sleepAccent)
                 .border(
                     width = 1.dp,
-                    color = VitaTertiary.copy(alpha = 0.3f),
+                    color = scheme.tertiary.copy(alpha = 0.35f),
                     shape = RoundedCornerShape(18.dp),
                 )
                 .padding(18.dp),
@@ -465,19 +463,19 @@ private fun QuickStartSection(
                     Icon(
                         imageVector = Icons.Outlined.Explore,
                         contentDescription = null,
-                        tint = VitaTertiary,
+                        tint = scheme.tertiary,
                         modifier = Modifier.size(20.dp),
                     )
                     Text(
                         text = stringResource(R.string.help_qs_nav_overview_title),
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = scheme.onSurface,
                     )
                 }
                 Text(
                     text = stringResource(R.string.help_qs_nav_overview_body),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant,
                 )
             }
         }
@@ -491,6 +489,7 @@ private fun GuideCardSection(
     expandedIds: Set<String>,
     onToggle: (String) -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         cards.forEach { card ->
             val expanded = card.id in expandedIds
@@ -507,7 +506,7 @@ private fun GuideCardSection(
                     .background(VitaGradients.cardSurface)
                     .border(
                         width = 1.dp,
-                        color = if (expanded) accent.copy(alpha = 0.42f) else VitaOutline.copy(alpha = 0.65f),
+                        color = if (expanded) accent.copy(alpha = 0.42f) else scheme.outline.copy(alpha = 0.65f),
                         shape = RoundedCornerShape(18.dp),
                     ),
             ) {
@@ -527,18 +526,18 @@ private fun GuideCardSection(
                             Text(
                                 text = stringResource(card.titleRes),
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = scheme.onSurface,
                             )
                             Text(
                                 text = stringResource(card.summaryRes),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = scheme.onSurfaceVariant,
                             )
                         }
                         Icon(
                             imageVector = Icons.Outlined.ExpandMore,
                             contentDescription = null,
-                            tint = if (expanded) accent else VitaOnSurfaceMuted,
+                            tint = if (expanded) accent else scheme.onSurfaceVariant,
                             modifier = Modifier.rotate(chevronRotation),
                         )
                     }
@@ -554,7 +553,7 @@ private fun GuideCardSection(
                                 .padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            HorizontalDivider(color = VitaOutline.copy(alpha = 0.55f))
+                            HorizontalDivider(color = scheme.outline.copy(alpha = 0.55f))
                             card.bulletResIds.forEach { bulletRes ->
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -570,7 +569,7 @@ private fun GuideCardSection(
                                     Text(
                                         text = stringResource(bulletRes),
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = scheme.onSurface,
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
@@ -602,7 +601,7 @@ private fun GuideCardSection(
                                     Text(
                                         text = stringResource(tipRes),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = scheme.onSurfaceVariant,
                                         modifier = Modifier.weight(1f),
                                     )
                                 }
@@ -621,6 +620,8 @@ private fun FaqSection(
     expandedIds: Set<String>,
     onToggle: (String) -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val faqAccent = if (LocalVitaDarkTheme.current) VitaActive else VitaLightActive
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items.forEach { item ->
             val expanded = item.id in expandedIds
@@ -637,7 +638,7 @@ private fun FaqSection(
                     .background(VitaGradients.cardSurface)
                     .border(
                         width = 1.dp,
-                        color = if (expanded) VitaActive.copy(alpha = 0.45f) else VitaOutline.copy(alpha = 0.65f),
+                        color = if (expanded) faqAccent.copy(alpha = 0.45f) else scheme.outline.copy(alpha = 0.65f),
                         shape = RoundedCornerShape(18.dp),
                     ),
             ) {
@@ -653,19 +654,19 @@ private fun FaqSection(
                         Icon(
                             imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
                             contentDescription = null,
-                            tint = if (expanded) VitaActive else VitaOnSurfaceMuted,
+                            tint = if (expanded) faqAccent else scheme.onSurfaceVariant,
                             modifier = Modifier.size(20.dp),
                         )
                         Text(
                             text = stringResource(item.questionRes),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = scheme.onSurface,
                             modifier = Modifier.weight(1f),
                         )
                         Icon(
                             imageVector = Icons.Outlined.ExpandMore,
                             contentDescription = null,
-                            tint = if (expanded) VitaActive else VitaOnSurfaceMuted,
+                            tint = if (expanded) faqAccent else scheme.onSurfaceVariant,
                             modifier = Modifier.rotate(chevronRotation),
                         )
                     }
@@ -681,11 +682,11 @@ private fun FaqSection(
                                 .padding(start = 18.dp, end = 18.dp, bottom = 18.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            HorizontalDivider(color = VitaOutline.copy(alpha = 0.55f))
+                            HorizontalDivider(color = scheme.outline.copy(alpha = 0.55f))
                             Text(
                                 text = stringResource(item.answerRes),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = scheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -695,12 +696,17 @@ private fun FaqSection(
     }
 }
 
-private fun categoryAccent(category: HelpCategory): Color = when (category) {
-    HelpCategory.QUICK_START -> VitaPrimary
-    HelpCategory.SYNC_GUIDE -> VitaTertiary
-    HelpCategory.FEATURES -> VitaSecondary
-    HelpCategory.BACKUP_RESTORE -> VitaPrimary
-    HelpCategory.FAQ -> VitaActive
+@Composable
+private fun categoryAccent(category: HelpCategory): Color {
+    val scheme = MaterialTheme.colorScheme
+    val isDark = LocalVitaDarkTheme.current
+    return when (category) {
+        HelpCategory.QUICK_START -> scheme.primary
+        HelpCategory.SYNC_GUIDE -> scheme.tertiary
+        HelpCategory.FEATURES -> scheme.secondary
+        HelpCategory.BACKUP_RESTORE -> scheme.primary
+        HelpCategory.FAQ -> if (isDark) VitaActive else VitaLightActive
+    }
 }
 
 private fun categoryIcon(category: HelpCategory): ImageVector = when (category) {

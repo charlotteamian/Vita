@@ -66,17 +66,12 @@ import com.vita.healthtracker.domain.OnboardingAccent
 import com.vita.healthtracker.domain.OnboardingCatalog
 import com.vita.healthtracker.domain.OnboardingSlide
 import com.vita.healthtracker.domain.OnboardingSlideId
+import com.vita.healthtracker.ui.theme.LocalVitaDarkTheme
 import com.vita.healthtracker.ui.theme.VitaActive
-import com.vita.healthtracker.ui.theme.VitaBackground
 import com.vita.healthtracker.ui.theme.VitaGradients
 import com.vita.healthtracker.ui.theme.VitaHeart
-import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
-import com.vita.healthtracker.ui.theme.VitaOutline
-import com.vita.healthtracker.ui.theme.VitaPrimary
-import com.vita.healthtracker.ui.theme.VitaSecondary
-import com.vita.healthtracker.ui.theme.VitaSurface
-import com.vita.healthtracker.ui.theme.VitaSurfaceVariant
-import com.vita.healthtracker.ui.theme.VitaTertiary
+import com.vita.healthtracker.ui.theme.VitaLightActive
+import com.vita.healthtracker.ui.theme.VitaLightHeart
 import com.vita.healthtracker.ui.theme.VitaTheme
 import kotlinx.coroutines.launch
 
@@ -106,6 +101,7 @@ internal fun OnboardingContent(
     val safeInitial = initialPage.coerceIn(0, (slides.size - 1).coerceAtLeast(0))
     val pagerState = rememberPagerState(initialPage = safeInitial) { slides.size }
     val coroutineScope = rememberCoroutineScope()
+    val scheme = MaterialTheme.colorScheme
     val currentSlide = slides[pagerState.currentPage]
     val accentColor by animateColorAsState(
         targetValue = slideAccentColor(currentSlide.accent),
@@ -124,9 +120,9 @@ internal fun OnboardingContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(VitaBackground),
+            .background(scheme.background),
     ) {
-        // 顶部柔和环境光晕
+        // Subtle ambient top glow
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -149,7 +145,7 @@ internal fun OnboardingContent(
                 .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 16.dp),
         ) {
-            // ─── 顶栏: 页码胶囊 + 跳过 ───
+            // ─── Top Bar: Progress Pill + Skip ───
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -159,8 +155,8 @@ internal fun OnboardingContent(
             ) {
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = VitaSurface.copy(alpha = 0.85f),
-                    border = BorderStroke(1.dp, VitaOutline.copy(alpha = 0.7f)),
+                    color = scheme.surface.copy(alpha = 0.85f),
+                    border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.7f)),
                 ) {
                     Text(
                         text = stringResource(
@@ -179,13 +175,13 @@ internal fun OnboardingContent(
                         Text(
                             text = stringResource(R.string.onboarding_skip),
                             style = MaterialTheme.typography.labelLarge,
-                            color = VitaOnSurfaceMuted,
+                            color = scheme.onSurfaceVariant,
                         )
                     }
                 }
             }
 
-            // ─── 中间滑动卡片页 ───
+            // ─── Swipeable Slide Pager ───
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier
@@ -201,7 +197,7 @@ internal fun OnboardingContent(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // ─── 页面指示器 ───
+            // ─── Page Indicator ───
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -217,7 +213,7 @@ internal fun OnboardingContent(
                         label = "indicatorWidth",
                     )
                     val dotColor by animateColorAsState(
-                        targetValue = if (selected) accentColor else VitaOutline,
+                        targetValue = if (selected) accentColor else scheme.outline,
                         animationSpec = tween(durationMillis = 250),
                         label = "indicatorColor",
                     )
@@ -234,7 +230,7 @@ internal fun OnboardingContent(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // ─── 底部导航按钮区 ───
+            // ─── Bottom Action Bar ───
             val isFirst = OnboardingCatalog.isFirstPage(pagerState.currentPage)
             val isLast = OnboardingCatalog.isLastPage(pagerState.currentPage)
 
@@ -251,8 +247,8 @@ internal fun OnboardingContent(
                         shape = RoundedCornerShape(16.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = VitaPrimary,
-                            contentColor = VitaBackground,
+                            containerColor = scheme.primary,
+                            contentColor = scheme.onPrimary,
                         ),
                     ) {
                         Text(
@@ -282,11 +278,11 @@ internal fun OnboardingContent(
                                 .heightIn(min = 48.dp),
                             shape = RoundedCornerShape(14.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                            border = BorderStroke(1.dp, VitaOutline),
+                            border = BorderStroke(1.dp, scheme.outline),
                         ) {
                             Text(
                                 text = stringResource(R.string.onboarding_prev),
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = scheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -337,12 +333,12 @@ internal fun OnboardingContent(
                                 .heightIn(min = 52.dp),
                             shape = RoundedCornerShape(16.dp),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                            border = BorderStroke(1.dp, VitaOutline),
+                            border = BorderStroke(1.dp, scheme.outline),
                         ) {
                             Text(
                                 text = stringResource(R.string.onboarding_prev),
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                color = scheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -364,7 +360,7 @@ internal fun OnboardingContent(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = accentColor,
-                            contentColor = VitaBackground,
+                            contentColor = scheme.onPrimary,
                         ),
                     ) {
                         Text(
@@ -392,6 +388,7 @@ private fun OnboardingSlidePage(
     accent: Color,
     icon: ImageVector,
 ) {
+    val scheme = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -402,7 +399,7 @@ private fun OnboardingSlidePage(
     ) {
         Spacer(modifier = Modifier.height(6.dp))
 
-        // ─── 玻璃态发光视觉徽标 ───
+        // ─── Visual Emblem ───
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier.size(124.dp),
@@ -421,8 +418,8 @@ private fun OnboardingSlidePage(
                     .background(
                         Brush.linearGradient(
                             colors = listOf(
-                                accent.copy(alpha = 0.24f),
-                                VitaSurfaceVariant.copy(alpha = 0.9f),
+                                accent.copy(alpha = 0.22f),
+                                scheme.surfaceVariant.copy(alpha = 0.9f),
                             ),
                         ),
                     )
@@ -441,7 +438,7 @@ private fun OnboardingSlidePage(
             }
         }
 
-        // ─── 分类胶囊 ───
+        // ─── Tag Pill ───
         Surface(
             shape = RoundedCornerShape(999.dp),
             color = accent.copy(alpha = 0.14f),
@@ -455,7 +452,7 @@ private fun OnboardingSlidePage(
             )
         }
 
-        // ─── 标题与副标题 ───
+        // ─── Title & Subtitle ───
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -464,18 +461,18 @@ private fun OnboardingSlidePage(
             Text(
                 text = stringResource(slide.titleRes),
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onBackground,
+                color = scheme.onBackground,
                 textAlign = TextAlign.Center,
             )
             Text(
                 text = stringResource(slide.subtitleRes),
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = scheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
         }
 
-        // ─── 核心亮点玻璃卡片 ───
+        // ─── Highlights Card ───
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -483,7 +480,7 @@ private fun OnboardingSlidePage(
                 .background(VitaGradients.cardSurface)
                 .border(
                     width = 1.dp,
-                    color = VitaOutline.copy(alpha = 0.7f),
+                    color = scheme.outline.copy(alpha = 0.7f),
                     shape = RoundedCornerShape(20.dp),
                 )
                 .padding(18.dp),
@@ -506,7 +503,7 @@ private fun OnboardingSlidePage(
                         Text(
                             text = stringResource(bulletRes),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = scheme.onSurface,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -514,7 +511,7 @@ private fun OnboardingSlidePage(
             }
         }
 
-        // ─── 可选隐私/边界提醒条 ───
+        // ─── Optional Footnote Banner ───
         slide.footnoteRes?.let { noteRes ->
             Row(
                 modifier = Modifier
@@ -541,7 +538,7 @@ private fun OnboardingSlidePage(
                 Text(
                     text = stringResource(noteRes),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = scheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -549,12 +546,17 @@ private fun OnboardingSlidePage(
     }
 }
 
-private fun slideAccentColor(accent: OnboardingAccent): Color = when (accent) {
-    OnboardingAccent.PRIMARY -> VitaPrimary
-    OnboardingAccent.TERTIARY -> VitaTertiary
-    OnboardingAccent.HEART -> VitaHeart
-    OnboardingAccent.SECONDARY -> VitaSecondary
-    OnboardingAccent.ACTIVE -> VitaActive
+@Composable
+private fun slideAccentColor(accent: OnboardingAccent): Color {
+    val scheme = MaterialTheme.colorScheme
+    val isDark = LocalVitaDarkTheme.current
+    return when (accent) {
+        OnboardingAccent.PRIMARY -> scheme.primary
+        OnboardingAccent.TERTIARY -> scheme.tertiary
+        OnboardingAccent.HEART -> if (isDark) VitaHeart else VitaLightHeart
+        OnboardingAccent.SECONDARY -> scheme.secondary
+        OnboardingAccent.ACTIVE -> if (isDark) VitaActive else VitaLightActive
+    }
 }
 
 private fun slideIcon(id: OnboardingSlideId): ImageVector = when (id) {

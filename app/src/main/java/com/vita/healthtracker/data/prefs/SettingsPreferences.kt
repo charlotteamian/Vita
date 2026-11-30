@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -254,35 +253,6 @@ class SettingsPreferences(
         return "$SECRET_API_KEY_PREFIX$normalized"
     }
 
-    // ─── Deprecated Wave 1 Compatibility Shims ───────────────
-
-    @Deprecated("Use activeAiApiKey or getApiKeyForPreset(presetId)")
-    val aiApiKey: Flow<String> = activeAiApiKey
-
-    @Deprecated("Use setApiKeyForPreset(presetId, key)")
-    suspend fun setAiApiKey(key: String) {
-        val activePreset = aiApiPreset.first()
-        setApiKeyForPreset(activePreset, key)
-    }
-
-    @Deprecated("LAN bridge removed; Vita uses direct HTTPS API only")
-    val aiServerAddress: Flow<String> = flowOf("")
-
-    @Deprecated("LAN bridge removed; Vita uses direct HTTPS API only")
-    suspend fun setAiServerAddress(@Suppress("UNUSED_PARAMETER") address: String) = Unit
-
-    @Deprecated("LAN bridge removed; Vita uses direct HTTPS API only")
-    val aiServerToken: Flow<String> = flowOf("")
-
-    @Deprecated("LAN bridge removed; Vita uses direct HTTPS API only")
-    suspend fun setAiServerToken(@Suppress("UNUSED_PARAMETER") token: String) = Unit
-
-    @Deprecated("LAN bridge removed; Vita uses direct HTTPS API only")
-    val aiMode: Flow<String> = flowOf(AI_MODE_API)
-
-    @Deprecated("LAN bridge removed; Vita uses direct HTTPS API only")
-    suspend fun setAiMode(@Suppress("UNUSED_PARAMETER") mode: String) = Unit
-
     // ─── AI Analysis Range & Cached Results ──────────────────
 
     val aiAnalysisRange: Flow<String> = ds.data.map { prefs ->
@@ -370,12 +340,6 @@ class SettingsPreferences(
         raw?.let { name -> enumValues<T>().firstOrNull { it.name == name } } ?: fallback
 
     companion object {
-        @Deprecated("LAN bridge removed")
-        const val AI_MODE_LAN = "lan"
-
-        @Deprecated("Direct HTTPS API is always used")
-        const val AI_MODE_API = "api"
-
         const val AI_RANGE_QUARTER = "quarter"
         const val AI_RANGE_YEAR = "year"
         const val AI_RANGE_ALL = "all"

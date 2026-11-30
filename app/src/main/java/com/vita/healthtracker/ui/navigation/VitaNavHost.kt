@@ -1,5 +1,6 @@
 package com.vita.healthtracker.ui.navigation
 
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -9,21 +10,23 @@ import androidx.navigation.navArgument
 import com.vita.healthtracker.ui.screens.account.AccountAuthScreen
 import com.vita.healthtracker.ui.screens.exercise.ExerciseDetailScreen
 import com.vita.healthtracker.ui.screens.garmin.GarminDataDetailScreen
-import com.vita.healthtracker.ui.screens.life.LifeScreen
+import com.vita.healthtracker.ui.screens.help.HelpScreen
 import com.vita.healthtracker.ui.screens.life.HabitDetailScreen
+import com.vita.healthtracker.ui.screens.life.LifeScreen
 import com.vita.healthtracker.ui.screens.life.MoodJournalScreen
+import com.vita.healthtracker.ui.screens.life.SleepDayDetailScreen
+import com.vita.healthtracker.ui.screens.life.SleepDetailScreen
+import com.vita.healthtracker.ui.screens.onboarding.OnboardingScreen
+import com.vita.healthtracker.ui.screens.settings.PrivacyAndLegalScreen
 import com.vita.healthtracker.ui.screens.settings.SettingsScreen
 import com.vita.healthtracker.ui.screens.stats.StatsScreen
 import com.vita.healthtracker.ui.screens.today.BodyBatteryDetailScreen
 import com.vita.healthtracker.ui.screens.today.TodayScreen
 import com.vita.healthtracker.ui.screens.trends.TrendsScreen
-import com.vita.healthtracker.ui.screens.life.SleepDayDetailScreen
-import com.vita.healthtracker.ui.screens.life.SleepDetailScreen
-import com.vita.healthtracker.ui.screens.help.HelpScreen
-import com.vita.healthtracker.ui.screens.onboarding.OnboardingScreen
 
 const val ROUTE_HELP = "help"
 const val ROUTE_ONBOARDING = "onboarding"
+const val ROUTE_PRIVACY_LEGAL = "privacy_legal"
 
 @androidx.compose.material3.ExperimentalMaterial3Api
 @Composable
@@ -36,8 +39,22 @@ fun VitaNavHost(
         composable(TopDestination.Data.route) { StatsScreen(navController) }
         composable(TopDestination.Trends.route) { TrendsScreen(navController) }
 
-        // 设置不再占底部 tab, 从今日页右上角齿轮进入。
-        composable("settings") { SettingsScreen(navController) }
+        // Settings entry from Today top-right gear or deep-link (e.g. "settings?section=ai").
+        composable(
+            route = "settings?section={section}",
+            arguments = listOf(
+                navArgument("section") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+            ),
+        ) { backStackEntry ->
+            SettingsScreen(
+                navController = navController,
+                initialSection = backStackEntry.arguments?.getString("section"),
+            )
+        }
 
         composable("account_auth") {
             AccountAuthScreen(onBack = { navController.popBackStack() })
@@ -47,10 +64,11 @@ fun VitaNavHost(
             route = "exercise/{id}",
             arguments = listOf(navArgument("id") { type = NavType.StringType })
         ) { backStackEntry ->
-            val id = backStackEntry.arguments?.getString("id") ?: return@composable
+            val rawId = backStackEntry.arguments?.getString("id") ?: return@composable
+            val id = Uri.decode(rawId)
             ExerciseDetailScreen(exerciseId = id, onBack = { navController.popBackStack() })
         }
-        
+
         composable("sleep_detail") {
             SleepDetailScreen(
                 onBack = { navController.popBackStack() },
@@ -66,7 +84,16 @@ fun VitaNavHost(
             SleepDayDetailScreen(dateText = date, onBack = { navController.popBackStack() })
         }
 
-        composable("body_battery") {
+        composable(
+            route = "body_battery?date={date}",
+            arguments = listOf(
+                navArgument("date") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+            ),
+        ) {
             BodyBatteryDetailScreen(onBack = { navController.popBackStack() })
         }
 
@@ -108,6 +135,13 @@ fun VitaNavHost(
                         launchSingleTop = true
                     }
                 },
+            )
+        }
+
+        composable(ROUTE_PRIVACY_LEGAL) {
+            PrivacyAndLegalScreen(
+                onBack = { navController.popBackStack(ROUTE_PRIVACY_LEGAL, inclusive = true) },
+                applySystemBarsPadding = true,
             )
         }
     }

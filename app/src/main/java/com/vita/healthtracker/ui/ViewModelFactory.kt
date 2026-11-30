@@ -76,6 +76,7 @@ class VitaViewModelFactory(private val container: AppContainer) : ViewModelProvi
                 container.reminderScheduler,
                 container.directApiInsightProvider,
                 container.appUpdateManager,
+                container.dataResetManager,
             ) as T
         modelClass.isAssignableFrom(AccountAuthViewModel::class.java) ->
             AccountAuthViewModel(

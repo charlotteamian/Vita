@@ -42,6 +42,7 @@ import com.vita.healthtracker.R
 import com.vita.healthtracker.data.update.UpdateError
 import com.vita.healthtracker.data.update.UpdatePhase
 import com.vita.healthtracker.ui.theme.VitaGradients
+import java.util.Locale
 
 @Composable
 internal fun AppUpdateCard(vm: SettingsViewModel) {
@@ -66,7 +67,8 @@ internal fun AppUpdateCard(vm: SettingsViewModel) {
         shape = MaterialTheme.shapes.medium,
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
                 .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -76,12 +78,14 @@ internal fun AppUpdateCard(vm: SettingsViewModel) {
                 Text(
                     stringResource(R.string.update_title),
                     style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
             Text(
                 stringResource(R.string.update_current_version, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 stringResource(R.string.update_description),
@@ -93,13 +97,17 @@ internal fun AppUpdateCard(vm: SettingsViewModel) {
                     stringResource(
                         R.string.update_available,
                         release.manifest.versionName,
-                        "%.1f".format(release.sizeBytes / (1024.0 * 1024.0)),
+                        String.format(Locale.US, "%.1f", release.sizeBytes / (1024.0 * 1024.0)),
                     ),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.primary,
                 )
                 if (release.notes.isNotBlank()) {
-                    Text(stringResource(R.string.update_release_notes), style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        stringResource(R.string.update_release_notes),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                     Text(
                         release.notes,
                         style = MaterialTheme.typography.bodySmall,
@@ -109,7 +117,11 @@ internal fun AppUpdateCard(vm: SettingsViewModel) {
             }
             when (update.phase) {
                 UpdatePhase.Checking -> {
-                    Text(stringResource(R.string.update_checking), style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.update_checking),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
                 UpdatePhase.Latest -> Text(
@@ -117,14 +129,19 @@ internal fun AppUpdateCard(vm: SettingsViewModel) {
                     color = MaterialTheme.colorScheme.primary,
                 )
                 UpdatePhase.Downloading -> {
-                    Text(stringResource(R.string.update_downloading, update.progress))
+                    Text(
+                        stringResource(R.string.update_downloading, update.progress),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
                     LinearProgressIndicator(progress = { update.progress / 100f }, modifier = Modifier.fillMaxWidth())
                 }
-                UpdatePhase.Ready -> Text(
-                    stringResource(R.string.update_download_ready),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+                UpdatePhase.Ready -> if (update.hasVerifiedApk) {
+                    Text(
+                        stringResource(R.string.update_download_ready),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 else -> Unit
             }
             update.error?.let { error ->
@@ -134,14 +151,26 @@ internal fun AppUpdateCard(vm: SettingsViewModel) {
                     color = MaterialTheme.colorScheme.error,
                 )
             }
-            if (update.phase == UpdatePhase.Available || (update.phase == UpdatePhase.Failed && update.available != null)) {
+            if (
+                update.phase == UpdatePhase.Available ||
+                (update.phase == UpdatePhase.Failed && update.available != null) ||
+                (update.phase == UpdatePhase.Ready && !update.hasVerifiedApk && update.available != null)
+            ) {
                 Button(onClick = vm::downloadAppUpdate, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(if (update.phase == UpdatePhase.Failed) R.string.update_retry_download else R.string.update_download))
+                    Text(
+                        stringResource(
+                            if (update.phase == UpdatePhase.Failed) R.string.update_retry_download
+                            else R.string.update_download
+                        )
+                    )
                 }
             }
-            if (update.phase == UpdatePhase.Ready) {
+            if (update.hasVerifiedApk) {
                 if (canInstall) {
-                    Button(onClick = vm::installAppUpdate, modifier = Modifier.fillMaxWidth()) {
+                    Button(
+                        onClick = { vm.installVerifiedApk(context) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Text(stringResource(R.string.update_install))
                     }
                 } else {
@@ -155,7 +184,10 @@ internal fun AppUpdateCard(vm: SettingsViewModel) {
                         onClick = {
                             runCatching {
                                 installPermissionLauncher.launch(
-                                    Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                                    Intent(
+                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                        Uri.parse("package:${context.packageName}"),
+                                    )
                                 )
                             }.onFailure { vm.reportUpdateInstallerUnavailable() }
                         },

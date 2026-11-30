@@ -14,6 +14,9 @@
     <string name="syncing">同步中…</string>
     <string name="last_sync">上次同步: %1$s</string>
     <string name="never_synced">尚未同步</string>
+    <string name="action_save">保存</string>
+    <string name="action_confirm">确定</string>
+    <string name="action_cancel">取消</string>
 
     <!-- Today -->
     <string name="today_steps">步数</string>
@@ -42,29 +45,200 @@
     <string name="cycle_phase_ovulation">排卵期</string>
     <string name="cycle_phase_luteal">黄体期</string>
 
+    <!-- 首页数据项标签 -->
+    <string name="metric_steps">步数</string>
+    <string name="metric_distance">距离</string>
+    <string name="metric_active_calories">活跃卡路里</string>
+    <string name="metric_total_calories">总消耗</string>
+    <string name="metric_active_minutes">活跃分钟</string>
+    <string name="metric_floors">爬楼</string>
+    <string name="metric_avg_heart_rate">平均心率</string>
+    <string name="metric_resting_heart_rate">静息心率</string>
+    <string name="metric_hrv">心率变异性</string>
+    <string name="metric_stress">压力</string>
+    <string name="metric_body_battery">身体电量</string>
+    <string name="metric_spo2">血氧</string>
+    <string name="metric_respiration">呼吸率</string>
+    <string name="metric_weight">体重</string>
+    <string name="metric_sleep">睡眠</string>
+    <string name="metric_sleep_score">睡眠评分</string>
+    <string name="metric_exercise">运动记录</string>
+
     <!-- Settings -->
     <string name="settings_health_connect">Health Connect</string>
     <string name="settings_grant_permissions">授权数据读取</string>
+    <string name="settings_hc_manage_permissions">HC 授权设置</string>
     <string name="settings_install_hc">安装 Health Connect</string>
+    <string name="settings_hc_status_available">已可用 · 已授权 %1$d/%2$d 项</string>
+    <string name="settings_hc_status_not_installed">本机未安装 Health Connect（Android 13 及以下需手动安装）</string>
+    <string name="settings_hc_status_update_required">Health Connect 版本过旧，请到应用商店更新</string>
+    <string name="settings_hc_status_not_supported">当前设备不支持 Health Connect</string>
+    <string name="settings_hc_open_failed">无法打开系统授权页面，请确认 Health Connect 已安装并更新</string>
+    <string name="settings_store_open_failed">无法打开应用商店</string>
+    <string name="settings_hc_perm_all">授权成功，已可读取健康数据</string>
+    <string name="settings_hc_perm_partial">已部分授权，部分数据可能读不到，可点击按钮补齐。</string>
+    <string name="settings_hc_perm_denied">未获得授权，请在系统弹窗中允许 Vita 读取健康数据。</string>
+
+    <string name="settings_account_auth_title">账号授权</string>
+    <string name="settings_account_auth_subtitle">连接佳明等第三方账号直连同步，或导入 Apple 健康导出包</string>
+
+    <string name="settings_phone_sensor_title">手机自身步数传感器</string>
+    <string name="settings_phone_sensor_unavailable">这台手机没有可用的步数传感器</string>
+    <string name="settings_phone_sensor_running">已开启 · 手机步数会自动补充没有手表数据的日期</string>
+    <string name="settings_phone_sensor_ready">可用 · 开启时将申请“身体活动”权限后开始记录</string>
+    <string name="settings_phone_sensor_note">手机数据不会覆盖佳明 / Health Connect / Apple 健康里已经存在的同日数据，只在缺数据时补齐步数、距离和活跃消耗。</string>
+    <string name="settings_phone_sensor_enable">开启手机步数记录</string>
+    <string name="settings_phone_sensor_disable">停止手机步数记录</string>
+    <string name="settings_phone_sensor_started">手机步数同步已开启，走动后会自动写入今日数据。</string>
+    <string name="settings_phone_sensor_stopped">手机步数记录已停止</string>
+    <string name="settings_phone_sensor_perm_required">无法启动手机步数同步，请先在系统权限中允许“身体活动”</string>
+    <string name="settings_phone_sensor_perm_denied">未授予“身体活动”权限，无法开启手机步数传感器</string>
+    <string name="settings_system_permissions">系统权限设置</string>
+    <string name="settings_sys_perm_open_failed">无法打开系统权限设置</string>
+
+    <!-- AI Direct API (BYOK) -->
+    <string name="settings_ai_title">AI 直连分析 (BYOK)</string>
+    <string name="settings_ai_subtitle">使用你自己的 API Key 通过 HTTPS 直连主流大模型；每个服务商的密钥均独立加密保存在设备本地，切换服务商互不泄露。</string>
+    <string name="settings_ai_preset_qwen">通义千问</string>
+    <string name="settings_ai_preset_zhipu">智谱</string>
+    <string name="settings_ai_preset_custom">自定义</string>
+    <string name="settings_ai_key_label">API Key</string>
+    <string name="settings_ai_key_placeholder">填写 %1$s 的 API Key</string>
+    <string name="settings_ai_model_label">模型名称（可选覆盖）</string>
+    <string name="settings_ai_model_default">默认 %1$s</string>
+    <string name="settings_ai_model_custom_hint">填写模型名称</string>
+    <string name="settings_ai_base_url_label">HTTPS API 地址（可选覆盖）</string>
+    <string name="settings_ai_base_url_default">默认 %1$s</string>
+    <string name="settings_ai_https_hint">仅允许加密的 HTTPS (https://) 地址，不接受明文 HTTP。</string>
+    <string name="settings_ai_https_error">API 地址必须为有效的 HTTPS (https://) 链接，不支持明文 HTTP。</string>
+    <string name="settings_ai_save">保存 API 设置</string>
+    <string name="settings_ai_saved">AI API 设置已加密保存</string>
+    <string name="settings_ai_test">测试连接</string>
+    <string name="settings_ai_testing">测试中…</string>
+    <string name="settings_show_secret">显示密钥</string>
+    <string name="settings_hide_secret">隐藏密钥</string>
+
+    <!-- Appearance, Units & General -->
+    <string name="settings_general_title">外观与通用设置</string>
+    <string name="settings_theme_title">界面主题</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_system">跟随系统</string>
+    <string name="settings_unit_title">计量单位</string>
+    <string name="settings_unit_metric">公制 (km·kg)</string>
+    <string name="settings_unit_imperial">英制 (mi·lb)</string>
+    <string name="settings_week_start_title">一周开始日</string>
+    <string name="settings_week_start_subtitle">影响统计页「周」视图与习惯日历的起始日。</string>
+    <string name="settings_week_monday">周一</string>
+    <string name="settings_week_sunday">周日</string>
+    <string name="settings_weather_title">自动获取天气</string>
+    <string name="settings_weather_subtitle">开启后每天一次用约 11 公里粗略位置向 Open-Meteo 查询天气；关闭则完全不联网获取位置。</string>
+    <string name="settings_weather_perm_denied">未授予位置权限，无法自动获取天气</string>
+
+    <!-- Daily Goals & Stride -->
+    <string name="settings_goals_title">每日目标与步幅校准</string>
+    <string name="settings_goals_subtitle">用于首页进度环参考与手机步数传感器距离估算。</string>
+    <string name="settings_goal_steps">每日步数目标</string>
+    <string name="settings_goal_steps_value">%1$d 步</string>
+    <string name="settings_goal_steps_range">可填范围：1,000 – 100,000 步</string>
+    <string name="settings_goal_calories">活动消耗目标</string>
+    <string name="settings_goal_calories_value">%1$d kcal</string>
+    <string name="settings_goal_calories_range">可填范围：50 – 10,000 kcal</string>
+    <string name="settings_goal_exercise_minutes">运动时长目标</string>
+    <string name="settings_goal_minutes_value">%1$d 分钟</string>
+    <string name="settings_goal_minutes_range">可填范围：5 – 600 分钟</string>
+    <string name="settings_goal_stride">步行步幅</string>
+    <string name="settings_goal_stride_value">%1$s 米</string>
+    <string name="settings_goal_stride_range">可填范围：0.30 – 1.50 米（默认 0.72 米）</string>
+    <string name="settings_goal_saved">目标设置已保存</string>
+
+    <!-- Feature Preferences & Privacy -->
+    <string name="settings_features_privacy_title">功能与隐私</string>
+    <string name="settings_cycle_tracking_title">生理周期追踪</string>
+    <string name="settings_cycle_tracking_subtitle">关闭后隐藏记录页的生理周期模块，AI 分析不包含周期数据，且不再请求 Health Connect 经期权限。</string>
+    <string name="settings_hide_night_walks_title">过滤凌晨零散短步行</string>
+    <string name="settings_hide_night_walks_subtitle">隐藏凌晨 0:00–5:00 时段短时、低强度的疑似误触发自动步行记录（不影响每日总步数统计）。</string>
+    <string name="settings_privacy_screen_title">隐私防截屏</string>
+    <string name="settings_privacy_screen_subtitle">开启后在系统最近任务中隐藏预览画面，并禁止截屏或录屏（FLAG_SECURE）。</string>
+
+    <!-- Mood Reminders -->
+    <string name="settings_reminder_title">情绪记录提醒</string>
+    <string name="settings_reminder_subtitle">按设定时刻提醒记录心情，支持添加任意自定义时间。</string>
+    <string name="settings_reminder_times_label">每日提醒时刻（点击可移除）</string>
+    <string name="settings_reminder_add_time">添加时刻</string>
+    <string name="settings_reminder_remove">移除该提醒时刻</string>
+    <string name="settings_reminder_pick_time_title">选择提醒时刻</string>
+    <string name="settings_reminder_time_exists">该提醒时刻已存在</string>
+    <string name="settings_reminder_keep_one">至少保留一个提醒时刻</string>
+    <string name="settings_reminder_perm_denied">未授予通知权限，提醒无法弹出</string>
+
+    <!-- Home Metrics -->
+    <string name="settings_home_metrics_title">首页数据项</string>
+    <string name="settings_home_metrics_subtitle">选择「今日」页要展示哪些卡片（至少保留一项）。</string>
+    <string name="settings_home_metrics_keep_one">至少保留一个首页数据项</string>
+
+    <!-- Local Backup -->
+    <string name="settings_backup_title">本地备份</string>
+    <string name="settings_backup_subtitle">通过系统文件选择器导出或恢复完整健康数据，支持 AES-256 口令加密备份（推荐）与明文 JSON 备份。</string>
     <string name="settings_backup_export">导出全部数据 (JSON)</string>
     <string name="settings_backup_import">从备份导入</string>
+    <string name="settings_backup_export_dialog_title">选择备份格式</string>
+    <string name="settings_backup_mode_encrypted">加密备份（推荐）</string>
+    <string name="settings_backup_mode_encrypted_desc">使用 AES-256-GCM 与你设置的口令加密文件，适合存放到网盘或跨设备传输。</string>
+    <string name="settings_backup_mode_plain">明文 JSON 备份</string>
+    <string name="settings_backup_mode_plain_warning">警告：明文 JSON 包含敏感健康、睡眠、心率与情绪记录，任何打开文件的人均可直接阅读。</string>
+    <string name="settings_backup_passphrase_label">备份口令</string>
+    <string name="settings_backup_passphrase_confirm">确认口令</string>
+    <string name="settings_backup_passphrase_too_short">口令长度至少需要 4 个字符</string>
+    <string name="settings_backup_passphrase_mismatch">两次输入的口令不一致</string>
+    <string name="settings_backup_passphrase_empty">请输入解密口令</string>
+    <string name="settings_backup_passphrase_required">此备份已加密，请输入口令</string>
+    <string name="settings_backup_passphrase_wrong">口令错误，请检查后重试</string>
+    <string name="settings_backup_choose_location">选择保存位置</string>
+    <string name="settings_backup_decrypt_title">输入加密备份口令</string>
+    <string name="settings_backup_decrypt_body">检测到所选文件为 Vita 加密备份，请输入导出时设置的口令进行解密恢复。</string>
+    <string name="settings_backup_decrypt_confirm">解密并导入</string>
+    <string name="settings_backup_export_encrypted_ok">加密备份已成功导出</string>
+    <string name="settings_backup_export_plain_ok">明文 JSON 备份已导出</string>
+    <string name="settings_backup_export_failed">导出失败，请检查存储空间或重试</string>
+    <string name="settings_backup_import_ok">已成功导入 %1$d 条记录</string>
+    <string name="settings_backup_import_too_large">备份文件超过 100 MB 大小限制，已取消导入</string>
+    <string name="settings_backup_import_invalid">备份文件格式无效或已损坏</string>
+    <string name="settings_backup_import_io_error">读取备份文件失败，请重试</string>
+
+    <!-- About & Legal -->
     <string name="settings_about">关于 Vita</string>
-    <string name="settings_about_body">Vita %1$s\n数据源: Health Connect (佳明/三星/小米等) + 手机内置步数传感器\n本地存储,不上云。\n\n后台同步: 每 3 小时自动拉取最新数据</string>
+    <string name="settings_about_body">Vita %1$s\n数据默认保存在设备本地，无 Vita 自有云端服务器。可选联网能力仅在你主动启用时工作（BYOK 直连 HTTPS AI、Open-Meteo 粗略定位天气、佳明同步、GitHub 更新检查）。\n\n后台同步：每 3 小时自动增量拉取最新健康数据。</string>
+    <string name="settings_privacy_legal_title">隐私政策、权限说明与免责声明</string>
+    <string name="settings_privacy_legal_subtitle">查看本地存储说明、Health Connect 权限用途、网络边界与开源许可</string>
+
+    <!-- Danger Zone: Clear All Data -->
+    <string name="settings_danger_zone_title">数据重置</string>
+    <string name="settings_clear_all_data">一键清除全部数据</string>
+    <string name="settings_clear_all_data_subtitle">彻底删除本机全部健康数据库、设置偏好、加密 AI 密钥、缓存更新包，并登出已连接的第三方账号。</string>
+    <string name="settings_clear_all_step1_title">确认清除全部本地数据？</string>
+    <string name="settings_clear_all_step1_body">该操作将永久抹除以下内容且无法恢复：\n• 全部本地健康、睡眠、心率、运动、经期、情绪、习惯与天气数据库记录\n• 所有应用偏好设置与每日目标\n• 所有已加密保存的 AI API Key\n• 已下载的缓存安装包，并登出已连接的佳明账号\n\n建议先在上方导出加密备份后再执行清除。</string>
+    <string name="settings_clear_all_continue">继续下一步</string>
+    <string name="settings_clear_all_step2_title">最终确认：永久清除</string>
+    <string name="settings_clear_all_step2_body">清除后应用将重置为首次启动状态，所有未备份的本地记录都将永久丢失。</string>
+    <string name="settings_clear_all_checkbox">我已知晓此操作不可撤销，且已妥善备份所需数据</string>
+    <string name="settings_clear_all_confirm_final">确认永久清除</string>
+    <string name="settings_clear_all_data_done">已清除全部本地数据并重置应用</string>
 
     <!-- GitHub 应用更新 -->
     <string name="update_title">应用更新</string>
     <string name="update_current_version">当前版本：%1$s</string>
-    <string name="update_description">从 GitHub 下载新版本，验证签名后覆盖安装，保留本机数据。</string>
+    <string name="update_description">从 GitHub 下载新版本，验证签名与校验和后覆盖安装，保留本机数据。</string>
     <string name="update_check">检查更新</string>
     <string name="update_checking">正在检查 GitHub 新版本…</string>
     <string name="update_latest">已是最新版本</string>
     <string name="update_available">发现新版本：%1$s · %2$s MB</string>
     <string name="update_download">下载更新</string>
     <string name="update_downloading">正在下载：%1$d%%</string>
-    <string name="update_download_ready">下载完成，签名与当前版本一致，可以覆盖安装。</string>
-    <string name="update_install">安装更新</string>
+    <string name="update_download_ready">下载并校验完成，签名与当前版本一致，可以点击安装。</string>
+    <string name="update_install">点击安装更新</string>
     <string name="update_allow_install">允许 Vita 安装更新</string>
-    <string name="update_install_permission_description">首次安装需在系统设置中允许 Vita 安装应用，返回后点“安装更新”。</string>
+    <string name="update_install_permission_description">首次安装需在系统设置中允许 Vita 安装应用，返回后点“点击安装更新”。</string>
     <string name="update_retry_download">重新下载</string>
     <string name="update_release_notes">版本说明</string>
     <string name="update_error_not_configured">更新来源尚未配置，请联系发布者。</string>
@@ -80,13 +254,44 @@
     <string name="update_error_install_permission">请先允许 Vita 安装应用，再返回安装更新。</string>
     <string name="update_error_installer">无法打开系统安装页面，请重试并检查系统的应用安装设置。</string>
 
-    <!-- 权限页 -->
+    <!-- 隐私政策、权限说明与法律声明页 -->
     <string name="permission_rationale_title">为什么需要这些权限</string>
-    <string name="permission_rationale_body">Vita 仅在本机读取你的健康数据用于展示和统计,不上传任何信息到云端。所有数据保存在你的设备上,可随时通过\"导出\"功能备份。</string>
+    <string name="permission_rationale_body">Vita 默认仅在设备本地读取并保存你的健康数据用于展示与统计，无自有云端追踪或数据收集服务器。仅当你主动开启并操作可选联网功能（如自备 API Key 的 HTTPS AI 分析、Open-Meteo 粗略天气、佳明同步或 GitHub 更新检查）时，才会按对应边界发生网络请求。所有数据均可随时加密导出或一键彻底清除。</string>
+
+    <string name="privacy_legal_title">隐私政策与法律声明</string>
+    <string name="privacy_section_storage_title">本地存储与隐私架构</string>
+    <string name="privacy_section_storage_summary">Vita 采用本地优先架构，没有自有账号体系、遥测统计或广告 SDK。</string>
+    <string name="privacy_section_storage_b1">健康、睡眠、心率、运动、经期、习惯与情绪记录全部保存在设备本地的 Room SQLite 数据库中。</string>
+    <string name="privacy_section_storage_b2">已明确禁用 Android 系统自动云备份与跨设备自动迁移拷贝（allowBackup=false），避免健康数据与加密凭据被静默上传。</string>
+    <string name="privacy_section_storage_b3">各服务商 AI API Key 经 Android Keystore 分槽加密存储；本地导出支持 AES-256-GCM 口令加密，并可在设置底部随时一键清除全部数据。</string>
+
+    <string name="privacy_section_hc_title">Health Connect 权限用途说明</string>
+    <string name="privacy_section_hc_b1">活动与运动读取：读取步数、距离、活跃与总消耗卡路里、运动记录和爬楼层数，用于今日看板与多周期图表统计。</string>
+    <string name="privacy_section_hc_b2">体征与睡眠读取：读取心率、静息心率、睡眠分期与体重，用于恢复状态评分、睡眠分析与异常提醒。</string>
+    <string name="privacy_section_hc_b3">可选生理周期读写：读取经期/流量记录用于周期统计，仅在你手动记录经期时写回月经流量；若在设置中关闭“生理周期追踪”，将跳过全部经期权限。</string>
+    <string name="privacy_section_hc_note">除上述明确列出的在用数据类型外，Vita 不申请任何多余的 Health Connect 权限，也不会改写其他手表或运动 App 的健身数据。</string>
+
+    <string name="privacy_section_network_title">完整网络数据边界</string>
+    <string name="privacy_section_network_summary">以下四项均为可选网络能力；不启用或未操作时不会产生相应对外传输：</string>
+    <string name="privacy_section_network_b1">可选 BYOK 直连 HTTPS AI：仅在你配置自有 API Key、同意隐私披露并手动发起分析时，通过 HTTPS 将所选时间段的健康摘要与情绪备注直接发送至你指定的模型服务商。</string>
+    <string name="privacy_section_network_b2">可选 Open-Meteo 天气：默认关闭；仅在你手动开启并授予粗略定位权限后，每天一次将精度约 11 公里的粗略经纬度发送至 Open-Meteo 获取天气。</string>
+    <string name="privacy_section_network_b3">可选佳明账号同步：仅在你主动于账号授权页登录佳明国区 (garmin.cn) 或国际区 (garmin.com) 时连接佳明接口，登录态加密保存在本机。</string>
+    <string name="privacy_section_network_b4">可选 GitHub Releases 更新检查：仅在你点击“检查更新”时请求 GitHub 发布接口，并在安装前严格校验 SHA-256 哈希与签名证书。</string>
+
+    <string name="privacy_section_medical_title">医疗与非避孕免责声明</string>
+    <string name="privacy_section_medical_summary">请在使用 Vita 提供的各项指标评分、AI 解读与周期预测前仔细阅读：</string>
+    <string name="privacy_section_medical_b1">状态评分、异常波动提示、多周期趋势与 AI 洞察仅供个人日常健康记录与自我观察参考，不构成医疗建议、临床诊断或治疗方案。</string>
+    <string name="privacy_section_medical_b2">生理周期阶段推算与下次经期预测基于历史记录统计估算，绝对不可用于避孕、生育控制或任何医学决策。</string>
+    <string name="privacy_section_medical_b3">如出现持续心率异常、睡眠障碍或其他身体不适，请及时咨询具备执业资格的医疗专业人员。</string>
+
+    <string name="privacy_section_legal_title">第三方商标声明与开源许可</string>
+    <string name="privacy_section_legal_summary">Vita %1$s 是独立开发的开源软件项目，遵循 MIT License 开源协议发布。</string>
+    <string name="privacy_section_legal_b1">MIT 开源许可：本软件按“现状”提供，不附带任何明示或默示担保，详细条款见项目仓库 LICENSE 文件。</string>
+    <string name="privacy_section_legal_b2">第三方商标声明：Garmin、Apple、Samsung、Xiaomi、Fitbit、Google Health Connect 等名称与商标均归各自权利人所有；Vita 与上述品牌或平台无隶属、合作或官方背书关系。</string>
 
     <!-- ─── 新手教程与使用帮助 (Onboarding & Help Center) ─── -->
     <string name="settings_help_entry_title">新手教程与使用帮助</string>
-    <string name="settings_help_entry_subtitle">重温新手引导，查阅数据同步、备份与常见问题</string>
+    <string name="settings_help_entry_subtitle">重温新手引导，查阅数据同步、加密备份与常见问题</string>
 
     <!-- Onboarding 通用操作 -->
     <string name="onboarding_step_progress">%1$d / %2$d</string>
@@ -125,25 +330,25 @@
     <string name="onboarding_slide_4_tag">日常记录 · 可选 AI</string>
     <string name="onboarding_slide_4_title">记录周期、习惯与心情，按需开启 AI</string>
     <string name="onboarding_slide_4_subtitle">在「记录」页随手记下生活节奏，也可在「趋势」与「今日」按需发起跨维度 AI 解读。</string>
-    <string name="onboarding_slide_4_point_1">生理期预测与症状记录：支持周期阶段推算，手动经期记录可同步写回 Health Connect。</string>
-    <string name="onboarding_slide_4_point_2">习惯与心情日志：自定义每日习惯打卡与多周期补签，记录情绪备注并按设定时刻提醒。</string>
-    <string name="onboarding_slide_4_point_3">可选 AI 分析：支持家里 Mac 局域网桥接或配置自有 API Key 直连主流大模型。</string>
-    <string name="onboarding_slide_4_note">隐私说明：常规健康与生活数据仅存本机；仅在你手动点击 AI 分析时，才会将所选时间段的健康摘要与情绪备注发送至你指定的模型服务。</string>
+    <string name="onboarding_slide_4_point_1">可选生理周期追踪：记录经期与症状并推算阶段（可在设置随时关闭，非医疗/非避孕用途），手动记录可同步写回 Health Connect。</string>
+    <string name="onboarding_slide_4_point_2">习惯与心情日志：自定义每日习惯打卡与多周期补签，记录情绪备注并按自定义时刻提醒。</string>
+    <string name="onboarding_slide_4_point_3">可选 AI 分析：配置自有 API Key 通过 HTTPS 直连主流大模型，按服务商分别加密存储于本机。</string>
+    <string name="onboarding_slide_4_note">隐私说明：常规健康与生活数据仅存本机；仅在你同意并手动点击 AI 分析时，才会将所选时间段的健康摘要与情绪备注通过 HTTPS 发送至你指定的模型服务。</string>
 
     <!-- Onboarding Slide 5: 隐私掌控与本地备份 -->
-    <string name="onboarding_slide_5_tag">数据自主 · 本地备份</string>
-    <string name="onboarding_slide_5_title">你的数据归你掌控，随时可备份</string>
-    <string name="onboarding_slide_5_subtitle">支持通过系统文件选择器随时导出与恢复完整 JSON 备份，换机与升级更安心。</string>
-    <string name="onboarding_slide_5_point_1">在「设置 → 本地备份」导出 JSON 到手机目录、网盘或邮件，随时一键导入恢复。</string>
-    <string name="onboarding_slide_5_point_2">备份包含健康快照、睡眠、心率、运动、经期、情绪、习惯与 Garmin 原始归档记录。</string>
-    <string name="onboarding_slide_5_point_3">支持在设置页检查 GitHub 应用更新，校验签名一致后覆盖安装并保留本机数据。</string>
+    <string name="onboarding_slide_5_tag">数据自主 · 加密备份</string>
+    <string name="onboarding_slide_5_title">你的数据归你掌控，随时可加密备份</string>
+    <string name="onboarding_slide_5_subtitle">支持通过系统文件选择器随时导出与恢复加密或明文 JSON 备份，换机与升级更安心。</string>
+    <string name="onboarding_slide_5_point_1">在「设置 → 本地备份」导出 AES-256 口令加密备份（推荐）或明文 JSON 备份，随时一键导入恢复。</string>
+    <string name="onboarding_slide_5_point_2">备份包含健康快照、睡眠、心率、运动、经期、情绪、习惯与 Garmin 原始归档；也可在设置底部一键清除全部数据。</string>
+    <string name="onboarding_slide_5_point_3">支持在设置页检查 GitHub 应用更新，校验签名与哈希一致后覆盖安装并保留本机数据。</string>
     <string name="onboarding_slide_5_note">提示：JSON 备份不含第三方账号登录凭据、AI API Key 与偏好设置，换机后需重新配置。</string>
 
     <!-- Help Center 使用帮助 -->
     <string name="help_title">使用帮助</string>
     <string name="help_back">返回</string>
     <string name="help_hero_title">新手教程与使用指南</string>
-    <string name="help_hero_subtitle">随时重温 5 页核心引导，或按分类查阅同步、功能说明、备份与常见问题。</string>
+    <string name="help_hero_subtitle">随时重温 5 页核心引导，或按分类查阅同步、功能说明、加密备份与常见问题。</string>
     <string name="help_replay_onboarding">重新查看新手教程</string>
     <string name="help_expand_all">展开全部</string>
     <string name="help_collapse_all">全部收起</string>
@@ -155,8 +360,8 @@
     <string name="help_cat_sync_sub">Health Connect、佳明直连、Apple 健康导入与后台保活说明</string>
     <string name="help_cat_features">功能说明</string>
     <string name="help_cat_features_sub">今日看板、数据统计、日常记录与可选 AI 分析详解</string>
-    <string name="help_cat_backup">备份与更新</string>
-    <string name="help_cat_backup_sub">JSON 导出恢复边界与应用覆盖更新安全建议</string>
+    <string name="help_cat_backup">备份与重置</string>
+    <string name="help_cat_backup_sub">AES-256 加密备份、数据边界、一键清除与安全更新说明</string>
     <string name="help_cat_faq">常见问题</string>
     <string name="help_cat_faq_sub">同步异常、数据缺失、运动分类与隐私边界解答</string>
 
@@ -168,9 +373,9 @@
     <string name="help_qs_step_2_title">发起首次同步并选择历史范围</string>
     <string name="help_qs_step_2_desc">回到「今日」页点击右上同步按钮，按需选择「最近一周 / 最近一月 / 最近一年 / 全部」。首次同步大范围数据时请保持网络畅通，切换页面不会中断进度。</string>
     <string name="help_qs_step_3_title">定制首页指标并开始日常记录</string>
-    <string name="help_qs_step_3_desc">在「设置 → 首页数据项」勾选常用卡片，可按需开启记录提醒或自动天气。底部四个标签页分别对应「今日」「记录」「数据」「趋势」，点击「今日」右上角齿轮随时回到设置。</string>
+    <string name="help_qs_step_3_desc">在「设置」中可自定义深浅主题、公英制单位、每日目标、首页卡片与提醒时刻。底部四个标签页分别对应「今日」「记录」「数据」「趋势」，点击「今日」右上角齿轮随时回到设置。</string>
     <string name="help_qs_nav_overview_title">四个底部标签页与设置入口</string>
-    <string name="help_qs_nav_overview_body">今日：每日状态评分、指标卡片、今日运动与同步控制\n记录：习惯打卡、情绪日志与生理期管理\n数据：数据日历、日/周/月/年/全部图表、Garmin 全量数据与运动明细\n趋势：近三月 / 近一年 / 全部可选 AI 长期洞察\n设置：从「今日」页右上角齿轮进入</string>
+    <string name="help_qs_nav_overview_body">今日：每日状态评分、指标卡片、今日运动与同步控制\n记录：习惯打卡、情绪日志与可选生理期管理\n数据：数据日历、日/周/月/年/全部图表、Garmin 全量数据与运动明细\n趋势：近三月 / 近一年 / 全部可选 AI 长期洞察\n设置：从「今日」页右上角齿轮进入</string>
 
     <!-- 数据同步指南 -->
     <string name="help_sync_hc_title">Health Connect 接入（Android 13 vs 14+）</string>
@@ -178,11 +383,11 @@
     <string name="help_sync_hc_b1">Android 14 及以上系统已内置 Health Connect，直接在「设置」点击「授权数据读取」即可。</string>
     <string name="help_sync_hc_b2">Android 13 及以下设备需先从应用商店安装或更新 Health Connect，再返回 Vita 授权。</string>
     <string name="help_sync_hc_b3">请同时在各品牌手表 App（如 Garmin Connect、Samsung Health、小米运动健康）内开启写入 Health Connect。</string>
-    <string name="help_sync_hc_tip">提示：Vita 仅申请健康数据读取权限，以及用于写回手动经期记录的月经流量写入权限。</string>
+    <string name="help_sync_hc_tip">提示：Vita 仅申请与已启用功能对应的读取权限，以及用于写回手动经期记录的写入权限；若在设置中关闭生理周期追踪，将自动跳过所有经期权限。</string>
 
     <string name="help_sync_garmin_title">佳明直连与多区服同步范围</string>
     <string name="help_sync_garmin_summary">支持国区 (garmin.cn) 与国际区 (garmin.com) 独立连接</string>
-    <string name="help_sync_garmin_b1">两个区服卡片相互独立，支持邮箱密码登录与两步验证 (MFA) 验证码，登录凭据仅加密保存在本机。</string>
+    <string name="help_sync_garmin_b1">两个区服相互独立，支持邮箱密码登录与两步验证 (MFA) 验证码，登录凭据仅加密保存在本机。</string>
     <string name="help_sync_garmin_b2">可按区服或从「今日」同步菜单选择范围：最近一周、最近一月、最近一年或全部历史。</string>
     <string name="help_sync_garmin_b3">已归档过的历史日期在重复同步时会自动跳过以提速，今天与最近两天始终会刷新最新记录。</string>
     <string name="help_sync_garmin_tip">提示：同步过程支持随时点击停止按钮安全取消，已保存的日期数据不会丢失。</string>
@@ -190,7 +395,7 @@
     <string name="help_sync_apple_phone_title">Apple 健康导入与手机步数补齐</string>
     <string name="help_sync_apple_phone_summary">支持 iPhone 历史迁移与无表时的手机步数兜底</string>
     <string name="help_sync_apple_phone_b1">Apple 健康导入：在 iPhone「健康」App 导出所有健康数据获得 export.zip，在「账号授权」页选择该文件导入。</string>
-    <string name="help_sync_apple_phone_b2">手机自身数据：授予「身体活动」权限后，手机内置步数传感器可自动记录步数、距离与活跃消耗。</string>
+    <string name="help_sync_apple_phone_b2">手机自身数据：在设置开启手机步数记录并授予「身体活动」权限后，内置步数传感器可按你的步幅自动记录步数、距离与活跃消耗。</string>
     <string name="help_sync_apple_phone_b3">智能优先级：手机步数只在缺少手表数据的日期补齐，绝不会覆盖同日已有的佳明、Health Connect 或 Apple 健康记录。</string>
 
     <string name="help_sync_bg_title">前台保活与定时后台同步</string>
@@ -212,37 +417,38 @@
     <string name="help_feat_stats_b2">支持日/周/月/年/全部视图：日视图附带昨日、过去三天与过去七天汇总；周视图起始日可在「设置 → 一周开始日」切换周一或周日。</string>
     <string name="help_feat_stats_b3">点击任意运动记录可查看心率曲线与详细参数，并可修改标题、分类、备注或删除隐藏；所有本地编辑在后续同步中都会保留。</string>
 
-    <string name="help_feat_life_title">记录页：习惯、情绪与生理期</string>
+    <string name="help_feat_life_title">记录页：习惯、情绪与可选生理期</string>
     <string name="help_feat_life_summary">集中记录日常主动打卡，沉淀个人生活节律</string>
     <string name="help_feat_life_b1">习惯记录：自由创建个人习惯并每日 ✓/× 打卡，进入习惯详情可按 1 天/7 天/4 周/12 周查看并补打卡。</string>
-    <string name="help_feat_life_b2">情绪日志：记录当下心情标签、自定义情绪与文字备注，可在「设置 → 记录提醒」选择每日提醒时刻。</string>
-    <string name="help_feat_life_b3">生理期追踪：记录经期、点滴出血与身体症状，自动推算当前阶段与下次预计日期；手动记录的经期会同步写回 Health Connect。</string>
+    <string name="help_feat_life_b2">情绪日志：记录当下心情标签、自定义情绪与文字备注，可在「设置 → 情绪记录提醒」自由添加或移除任意每日提醒时刻。</string>
+    <string name="help_feat_life_b3">可选生理期追踪：记录经期、点滴出血与身体症状，自动推算当前阶段与下次预计日期（仅供健康参考，不可用于避孕或医疗诊断）；无需使用时可在「设置 → 功能与隐私」随时关闭。</string>
 
     <string name="help_feat_ai_title">趋势页与可选 AI 分析（隐私边界）</string>
     <string name="help_feat_ai_summary">按需获取今日解读与跨周期深度洞察，完全由你控制</string>
     <string name="help_feat_ai_b1">「今日」页支持「AI 今日解读」，「趋势」页支持近三月、近一年与全部区间的长期跨维度分析，并按区间独立缓存上次结果。</string>
-    <string name="help_feat_ai_b2">在「设置 → 通用设置 → AI 分析」可选两种模式：Mac 局域网桥接（需同一 Wi-Fi 并手动填写地址与口令）或 API 直连（使用你自己的模型 API Key）。</string>
-    <string name="help_feat_ai_b3">数据边界：常规健康数据保存在手机本地；仅当你手动点击 AI 分析时，才会将所选范围的聚合摘要与情绪备注发送至你选择的模型服务。不配置或不使用 AI 时不会向外发送任何分析数据。</string>
-    <string name="help_feat_ai_tip">提示：天气自动获取同样默认关闭，仅在你手动开启并授予大致位置权限后才会向 Open-Meteo 获取每日天气。</string>
+    <string name="help_feat_ai_b2">在「设置 → AI 直连分析 (BYOK)」选择服务商预设或自定义 HTTPS 地址，填入你自己的 API Key；每个服务商的密钥均在本机独立加密保存。</string>
+    <string name="help_feat_ai_b3">数据边界：常规健康数据保存在手机本地；仅在你同意并手动点击 AI 分析时，才会将所选范围的聚合摘要与情绪备注通过 HTTPS 发送至你指定的模型服务。不配置或不使用 AI 时不会向外发送任何分析数据。</string>
+    <string name="help_feat_ai_tip">提示：天气自动获取同样默认关闭，仅在你手动开启并授予大致位置权限后才会向 Open-Meteo 发送约 11 公里精度坐标获取每日天气。</string>
 
     <!-- 数据备份与恢复 -->
-    <string name="help_backup_flow_title">通过系统文件选择器导出与恢复</string>
-    <string name="help_backup_flow_summary">标准 JSON 格式，完全离线自主保管</string>
-    <string name="help_backup_flow_b1">导出：进入「设置 → 本地备份 → 导出全部数据 (JSON)」，通过 Android 系统文件选择器 (SAF) 保存到本机文件夹、网盘或发送给自己。</string>
-    <string name="help_backup_flow_b2">恢复：点击「从备份导入」选择之前导出的 JSON 文件即可合并恢复记录。</string>
-    <string name="help_backup_flow_b3">系统自动云备份已关闭数据库同步，数据留存完全由你自己掌控。</string>
+    <string name="help_backup_flow_title">通过系统文件选择器加密导出与恢复</string>
+    <string name="help_backup_flow_summary">支持 AES-256-GCM 加密备份与明文 JSON，完全离线自主保管</string>
+    <string name="help_backup_flow_b1">导出：进入「设置 → 本地备份 → 导出全部数据 (JSON)」，可选择设置口令进行 AES-256 加密备份（推荐）或导出明文 JSON，再通过 Android 系统文件选择器 (SAF) 保存。</string>
+    <string name="help_backup_flow_b2">恢复：点击「从备份导入」选择备份文件即可合并恢复；遇到加密备份会自动弹出解密口令输入框并校验完整性。</string>
+    <string name="help_backup_flow_b3">系统自动云备份与跨设备自动迁移已关闭，数据留存完全由你掌控。</string>
 
-    <string name="help_backup_scope_title">备份包含与不包含哪些内容？</string>
-    <string name="help_backup_scope_summary">清楚区分健康数据记录与本机敏感配置</string>
+    <string name="help_backup_scope_title">备份范围与一键清除全部数据</string>
+    <string name="help_backup_scope_summary">清楚区分健康数据记录、本机敏感配置与完整重置能力</string>
     <string name="help_backup_scope_b1">包含内容：每日健康快照、睡眠记录、心率采样、运动明细与本地编辑、身体电量曲线、Garmin 原始归档、经期记录、情绪与自定义情绪、习惯定义与打卡、天气记录及同步标记。</string>
-    <string name="help_backup_scope_b2">不包含内容：佳明账号登录态/凭据、AI API Key / 桥接口令、首页显示偏好、一周开始日与提醒设置。</string>
+    <string name="help_backup_scope_b2">不包含内容：佳明账号登录凭据、各服务商加密 AI API Key、外观主题、单位与目标偏好、一周开始日及提醒设置。</string>
+    <string name="help_backup_scope_b3">一键清除全部数据：在设置底部「数据重置」区经二次确认后，可一次性清空全部本地数据库、偏好设置、加密 API Key、缓存更新包并登出已连接的佳明账号。</string>
     <string name="help_backup_scope_tip">建议：换机恢复备份后，请前往设置重新授权 Health Connect、登录账号并核对偏好设置。</string>
 
     <string name="help_backup_update_title">应用更新与数据保护建议</string>
     <string name="help_backup_update_summary">签名校验覆盖安装，避免误卸载导致数据丢失</string>
-    <string name="help_backup_update_b1">在「设置 → 应用更新」可直接检查 GitHub 新版本；下载完成后会自动校验包名、版本号与签名证书。</string>
-    <string name="help_backup_update_b2">校验通过后直接覆盖安装即可保留全部本地数据库与设置，切勿先卸载旧版 Vita。</string>
-    <string name="help_backup_update_b3">进行大版本升级或更换设备前，强烈建议先导出一次 JSON 备份作为双重保险。</string>
+    <string name="help_backup_update_b1">在「设置 → 应用更新」可直接检查 GitHub 新版本；下载完成后会自动校验包名、版本号、SHA-256 与签名证书。</string>
+    <string name="help_backup_update_b2">校验通过后直接点击安装覆盖即可保留全部本地数据库与设置，切勿先卸载旧版 Vita。</string>
+    <string name="help_backup_update_b3">进行大版本升级或更换设备前，强烈建议先导出一次加密备份作为双重保险。</string>
 
     <!-- 常见问题 FAQ -->
     <string name="help_faq_1_q">为什么某些日期没有数据，或步数/卡路里显示为空？</string>
@@ -254,12 +460,12 @@
     <string name="help_faq_3_q">佳明同步较慢或在切后台/锁屏后中断怎么办？</string>
     <string name="help_faq_3_a">首次同步一年或全部历史时会拉取多类健康接口，耗时相对较长。手动同步时 Vita 会启用前台服务通知并保持唤醒，请确保授予通知权限，并在手机系统电池设置中将 Vita 设为允许后台运行/不受省电限制。已经归档过的历史日期在后续同步中会自动跳过，日常增量同步会很快完成。</string>
 
-    <string name="help_faq_4_q">为什么有的步行被归类为「强度健身」，或者深夜短步行没出现在统计里？</string>
-    <string name="help_faq_4_a">为了区分日常散步与高强度训练，当步行或跑步机记录的平均心率较高、单位时间热量消耗较高或爬升较大时，Vita 会自动将其归类为「强度健身」；同时，凌晨时段极短且低强度的疑似误触发自动步行会从统计列表中自动隐藏。如自动分类与实际不符，可点进该条运动详情手动修改分类。</string>
+    <string name="help_faq_4_q">为什么有的步行被归类为「强度健身」，或如何过滤凌晨短步行？</string>
+    <string name="help_faq_4_a">为了区分日常散步与高强度训练，当步行或跑步机记录的平均心率较高、单位时间热量消耗较高或爬升较大时，Vita 会自动将其归类为「强度健身」。如需隐藏凌晨时段极短且低强度的疑似误触发自动步行，可在「设置 → 功能与隐私」开启「过滤凌晨零散短步行」。如自动分类与实际不符，可点进该条运动详情手动修改分类。</string>
 
     <string name="help_faq_5_q">如何修改运动标题、分类、备注，或删除误记录的运动？</string>
     <string name="help_faq_5_a">在「今日」页的运动卡片或「数据」页的运动明细列表中点击任意一条记录进入运动详情页，即可自定义标题、切换运动分类、补充文字备注或将其删除隐藏。所有本地修改都会安全保留，后续重新同步佳明或 Health Connect 时不会被覆盖还原。</string>
 
     <string name="help_faq_6_q">Vita 会把我的健康数据上传到云端吗？AI 分析如何保护隐私？</string>
-    <string name="help_faq_6_a">你的常规健康、睡眠、运动、经期、习惯与情绪数据均保存在手机本地数据库，Vita 本身没有云端账号或数据收集服务器。需要注意两项可选联网功能：一是「AI 分析」，仅在你手动点击分析时，才会把所选时间段的健康摘要与情绪备注发送给你自行配置的模型服务（或你自己的局域网 Mac 桥接）；二是「自动获取天气」，默认关闭，开启后仅使用大致位置向 Open-Meteo 查询天气。</string>
+    <string name="help_faq_6_a">你的常规健康、睡眠、运动、经期、习惯与情绪数据均保存在手机本地数据库，Vita 本身没有云端账号或数据收集服务器。可选联网能力均默认关闭且边界明确：一是「AI 分析」，仅在你配置自有 API Key、同意隐私披露并手动点击分析时，才会把所选时间段的健康摘要与情绪备注通过 HTTPS 发送给你指定的模型服务；二是「自动获取天气」，开启后仅使用约 11 公里粗略位置向 Open-Meteo 查询天气；三是可选佳明直连同步与 GitHub 更新检查。完整说明可在「设置 → 隐私政策、权限说明与免责声明」查看。</string>
 </resources>

@@ -1,14 +1,19 @@
 package com.vita.healthtracker.ui.theme
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import com.vita.healthtracker.data.prefs.ThemeMode
 
 private val VitaDarkColors = darkColorScheme(
     primary = VitaPrimary,
@@ -25,32 +30,70 @@ private val VitaDarkColors = darkColorScheme(
     onSurfaceVariant = VitaOnSurfaceMuted,
     outline = VitaOutline,
     error = VitaError,
+    onError = VitaBackground,
+)
+
+private val VitaLightColors = lightColorScheme(
+    primary = VitaLightPrimary,
+    onPrimary = VitaLightOnPrimary,
+    secondary = VitaLightSecondary,
+    onSecondary = VitaLightOnSecondary,
+    tertiary = VitaLightTertiary,
+    onTertiary = VitaLightOnTertiary,
+    background = VitaLightBackground,
+    onBackground = VitaLightOnBackground,
+    surface = VitaLightSurface,
+    onSurface = VitaLightOnBackground,
+    surfaceVariant = VitaLightSurfaceVariant,
+    onSurfaceVariant = VitaLightOnSurfaceMuted,
+    outline = VitaLightOutline,
+    error = VitaLightError,
+    onError = VitaLightOnError,
 )
 
 @Composable
 fun VitaTheme(
-    @Suppress("UNUSED_PARAMETER") darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit
+    themeMode: ThemeMode = ThemeMode.DARK,
+    content: @Composable () -> Unit,
 ) {
-    // Vita 永远深色 (charlotte 偏好 #06080f),不跟系统切换
-    val colorScheme = VitaDarkColors
+    val useDarkTheme = when (themeMode) {
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
+    val colorScheme = if (useDarkTheme) VitaDarkColors else VitaLightColors
+    val gradients = if (useDarkTheme) DarkVitaGradients else LightVitaGradients
 
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as Activity).window
-            window.statusBarColor = colorScheme.background.toArgb()
-            window.navigationBarColor = colorScheme.background.toArgb()
+            val window = view.context.findActivity()?.window ?: return@SideEffect
+            @Suppress("DEPRECATION")
+            run {
+                window.statusBarColor = colorScheme.background.toArgb()
+                window.navigationBarColor = colorScheme.background.toArgb()
+            }
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
+                isAppearanceLightStatusBars = !useDarkTheme
+                isAppearanceLightNavigationBars = !useDarkTheme
             }
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = VitaTypography,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalVitaGradients provides gradients,
+        LocalVitaDarkTheme provides useDarkTheme,
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = VitaTypography,
+            content = content,
+        )
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

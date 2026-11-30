@@ -200,6 +200,7 @@ object HelpCenterCatalog {
             bulletResIds = listOf(
                 R.string.help_backup_scope_b1,
                 R.string.help_backup_scope_b2,
+                R.string.help_backup_scope_b3,
             ),
             tipRes = R.string.help_backup_scope_tip,
         ),
