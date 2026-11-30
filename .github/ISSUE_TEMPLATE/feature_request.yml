@@ -1,0 +1,47 @@
+name: Feature Request / 功能建议
+description: 提出新功能、数据源适配或交互改进建议 / Suggest a new feature, data source, or UX improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎提出改进建议！请记住 Vita 坚持**本地优先、免费开源、不引入自有云后端**的原则。
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: 所属模块 / Area
+      options:
+        - 今日总览 / Today
+        - 记录（情绪 / 习惯 / 周期） / Record
+        - 数据统计与图表 / Data & Charts
+        - 趋势与可选 AI 洞察 / Trends & AI
+        - 数据同步与导入 / Sync & Import
+        - 设置与备份 / Settings & Backup
+        - 文档与多语言 / Docs & Localization
+        - 其他 / Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: 使用场景与痛点 / Problem or Motivation
+      description: 你希望解决什么问题？当前体验存在哪些不便？
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望方案 / Proposed Solution
+      description: 描述你期望的交互、界面或数据展示方式。
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 备选方案或补充参考 / Alternatives or Additional Context
+      description: 是否有其他实现思路、参考案例或边界情况需要考虑？

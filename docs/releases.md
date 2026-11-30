@@ -1,91 +1,120 @@
-# GitHub 更新与签名维护
+# 构建类型、发布流程与签名维护
 
-## 已有手机应用的发布身份
+本文档说明 Vita 的构建变体定位、GitHub Releases 自动化发布流水线、签名校验机制以及本地构建方法。
 
-Vita 公开仓库为 [charlotteamian/Vita](https://github.com/charlotteamian/Vita)。更新发布使用 `personal` 构建类型，固定包名 `com.vita.healthtracker.debug`、`isDebuggable=false`，沿用原 Mac 于 2026-05-09 创建的签名证书。
+---
 
-证书 SHA-256：
+## 构建类型说明
+
+Vita 在 `app/build.gradle.kts` 中提供三种构建类型，分别面向开源自构建、官方 OTA 更新渠道与日常开发：
+
+| 构建类型 | 包名 (`applicationId`) | 特性 | 适用场景 |
+|---|---|---|---|
+| **`release`**（开源标准构建） | `com.vita.healthtracker` | 启用 R8 代码混淆与资源缩减（`isMinifyEnabled = true`、`isShrinkResources = true`），非可调试 | 自行从源码编译、社区 Fork 或使用自有签名证书独立分发 |
+| **`personal`**（官方 GitHub OTA 渠道） | `com.vita.healthtracker.debug` | `isDebuggable = false`，绑定 `distribution.properties` 中锁定的发布证书指纹 | 本仓库 [charlotteamian/Vita](https://github.com/charlotteamian/Vita) 的官方 GitHub Releases 渠道，确保已有用户原地无损覆盖升级 |
+| **`debug`**（本地开发构建） | `com.vita.healthtracker.debug` | `versionNameSuffix = "-debug"`，使用本机开发签名 | 日常开发与本地调试（不可直接覆盖官方 OTA 安装包） |
+
+### 官方 OTA 渠道的稳定发布身份
+
+为保障已通过本仓库历史版本安装的设备可平滑覆盖更新而不丢失本地健康数据库，`personal` 渠道在 `distribution.properties` 中固定了包名、仓库坐标与发布证书 SHA-256 指纹：
 
 ```text
-71b7801a44bd4ee9227e4c0e97e40c5b4b9432db68622a18c0aa58e65c7bb048
+applicationId=com.vita.healthtracker.debug
+updateRepository=charlotteamian/Vita
+signingCertificateSha256=71b7801a44bd4ee9227e4c0e97e40c5b4b9432db68622a18c0aa58e65c7bb048
 ```
 
-原签名、同一包名和更高的 `versionCode` 共同保证更新使用既有应用身份。**不要卸载旧应用或清除数据。** 如果安装器提示签名不兼容，应保留旧应用，检查 APK 与签名，不要通过卸载解决。
+- 相同的包名、固定签名证书与严格递增的 `versionCode` 共同保证原地升级安全。
+- **既有用户更新时切勿先卸载旧应用或清除应用数据**；如系统安装器提示签名不兼容，请保留现有应用并核对 APK 来源与校验值。
+- `distribution.properties` 仅保存公开校验标识；签名私钥**永不提交到 Git**，也不随 APK、Release 或日志公开。
 
-根目录 `distribution.properties` 保存公开的包名、仓库和证书指纹；这些值必须保持不变。私钥永远不提交到 Git，也不随 APK、Release 或日志公开。
+---
 
-## 在 GitHub 网页更新代码
+## 发布新版本流程（Maintainers）
 
-1. 打开仓库，在主分支编辑需要修改的源码并提交。较大修改可先在新分支操作，再提交 Pull Request。
-2. 编辑根目录 `version.properties`，同时增加两个值。例如，当前 `versionCode=2` / `versionName=0.2.0`，下一版可设为 `versionCode=3` / `versionName=0.2.1`。
-3. 在 Actions 确认 **Android CI** 成功。工作流文件为 `.github/workflows/android-ci.yml`，执行 debug 单测、Lint 和编译，不发布普通 debug APK。
-4. 进入 **Actions → Publish Android update → Run workflow**，选择包含本次修改的主分支并运行。工作流文件为 `.github/workflows/android-release.yml`。
-5. 等发布成功后，打开 [Releases](https://github.com/charlotteamian/Vita/releases)，检查版本及附件。
+1. 在 `main` 分支合入已通过审查的改动，并同步更新 `CHANGELOG.md` 中对应版本号的变更说明。
+2. 编辑根目录 `version.properties`，同时递增 `versionCode` 与 `versionName`（例如 `versionCode=3`、`versionName=0.3.0`）。
+3. 确认 **Android CI**（`.github/workflows/android-ci.yml`）全部通过（包含 `scripts` Python 单测、Android 单元测试、Lint 与 debug 编译）。
+4. 通过以下任一方式触发 **Publish Android update**（`.github/workflows/android-release.yml`）：
+   - 在 GitHub 仓库进入 **Actions → Publish Android update → Run workflow**，选择 `main` 分支运行；或
+   - 推送与 `version.properties` 匹配的语义化标签（例如 `v0.3.0`）。请勿同时手动触发并推送同一标签。
+5. 发布完成后，检查 [GitHub Releases](https://github.com/charlotteamian/Vita/releases) 页面中的版本说明与全部附件。
 
-也可以推送版本标签触发发布。标签必须与 `version.properties` 中的 `versionName` 一致，例如 `v0.2.1`。不要一边手动运行、一边为同一版本重复触发发布。
+> 发布门禁（`scripts/check_release_version.py`）会自动拒绝重复标签、版本号倒退或缺少 `release-manifest.json` 的历史基线；若需修复已发布版本的问题，应递增版本并发布新版本，而非篡改旧 Release 附件或覆盖旧标签。
 
-发布流程拒绝已有标签和不高于最新发布版的 `versionCode`。修改已有 Release 的附件或覆盖旧标签会破坏更新校验；修正已发布问题时应增加版本并发布新版本。
+---
 
-## 发布流程产物与检查
+## 发布产物与端到端校验
 
-`Publish Android update` 使用原签名执行 personal 单测、Lint 和 APK 编译，再调用 `scripts/verify_apk.py` 校验包名、版本、可调试标记和固定证书指纹。
-
-每个 Release 应包含：
+`Publish Android update` 工作流会执行 `personal` 变体的单元测试、Lint 检查与签名编译，随后运行 `scripts/verify_apk.py` 强制核对 `applicationId`、`versionCode`、`versionName`、`debuggable=false` 与固定签名证书 SHA-256，生成以下三个标准附件：
 
 | 附件 | 用途 |
 |---|---|
-| `Vita-版本.apk` | 手机覆盖安装包 |
-| `release-manifest.json` | 应用检查更新使用的版本和安装包校验信息 |
-| `SHA256SUMS` | 发布附件的 SHA-256 校验值 |
+| `Vita-<版本>.apk` | 经签名的 Android 安装包 |
+| `release-manifest.json` | 供应用内「设置 → 检查更新」核验的版本、包名、签名指纹与 APK SHA-256 清单 |
+| `SHA256SUMS` | 发布附件的 SHA-256 校验值文件，方便用户离线手工校验 |
 
-设置页从指定 GitHub 仓库检查新版，下载并校验安装包，再启动 Android 系统安装器。安装仍需要用户在系统界面确认。
+应用内更新器下载 APK 后，会在本地完成清单校验与 SHA-256 比对，再交由 Android 系统安装器经用户确认安装（首次使用需按系统提示允许安装未知来源应用）。升级前建议在设置页导出 JSON 备份（可选口令加密）；备份涵盖健康与生活记录，不包含 Garmin 凭据、AI API Key 或应用偏好设置。
 
-## 首次切换与后续手机更新
+---
 
-旧版本没有 GitHub 更新入口时，先从 Releases 手动下载并覆盖安装第一版。安装前建议在旧应用设置页导出 JSON 备份，保存到仓库外的个人位置。备份涵盖健康记录，不包含 Garmin 登录凭据、AI API Key 或应用偏好设置。
+## GitHub 签名 Secrets 配置（官方 OTA 渠道）
 
-之后在 **设置 → 检查更新** 更新即可。若 Android 提示需要允许安装未知来源应用，按系统提示为当前安装来源开启权限后继续。
+官方发布流水线在 **Settings → Secrets and variables → Actions → Repository secrets** 中读取以下四项机密变量：
 
-包名或签名不一致的 APK 无法用于已有安装的原地更新。版本号降低也会被正常安装流程拒绝。请保留旧应用和数据，检查发布产物。
-
-## GitHub 签名 Secrets
-
-在仓库 **Settings → Secrets and variables → Actions → Repository secrets** 配置：
-
-| Secret 名称 | 内容 |
+| Secret 名称 | 说明 |
 |---|---|
-| `VITA_SIGNING_KEYSTORE_B64` | 原 keystore 的 Base64 内容 |
-| `VITA_SIGNING_STORE_PASSWORD` | 原 keystore 密码 |
-| `VITA_SIGNING_KEY_ALIAS` | 原私钥 alias |
-| `VITA_SIGNING_KEY_PASSWORD` | 原私钥密码 |
+| `VITA_SIGNING_KEYSTORE_B64` | 既有发布 keystore 的 Base64 编码内容 |
+| `VITA_SIGNING_STORE_PASSWORD` | keystore 密码 |
+| `VITA_SIGNING_KEY_ALIAS` | 私钥 alias |
+| `VITA_SIGNING_KEY_PASSWORD` | 私钥密码 |
 
-只恢复既有密钥。**不要生成新 keystore 替换原密钥。** 发布时会与固定证书指纹比较，配置错误应修复 Secrets 后重新运行，不修改指纹来绕过校验。
+- 若更换维护环境，应从安全的离线加密备份中恢复既有 keystore，**不要重新生成新证书覆盖原密钥**，也不要通过修改 `distribution.properties` 中的指纹绕过校验。
+- 签名私钥备份必须存放在仓库外部的安全离线介质中，绝不可上传至公开仓库或 Release 附件。
 
-本地保留一份仓库外的签名备份，例如项目旁的 `Vita-signing-backup/`，并另存一份安全的离线副本。该目录包含私钥，不能作为仓库源码、云端公开文件或 Release 附件上传。
+---
 
-## 换电脑或本地构建
+## 本地构建与校验
 
-换电脑后，从签名备份恢复原 keystore。恢复到 `~/.android/debug.keystore`，或指定独立文件：
+环境要求：**JDK 17**、**Android SDK 35**（含 `platforms;android-35` 与 `build-tools;35.0.0`）与 **Python 3.10+**。
+
+### 1. 开源标准构建（任何贡献者 / 用户）
 
 ```bash
-export VITA_SIGNING_KEYSTORE_PATH="/安全位置/原签名.keystore"
+export JAVA_HOME="/path/to/jdk-17"
+export ANDROID_HOME="/path/to/android-sdk"
+
+# 运行单元测试、Lint 与开源 Release APK 编译（启用 R8 混淆与资源缩减）
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+
+# 运行发布校验脚本单元测试
+python3 -m unittest discover -s scripts -p 'test_*.py'
 ```
 
-其他对应环境变量为 `VITA_SIGNING_STORE_PASSWORD`、`VITA_SIGNING_KEY_ALIAS`、`VITA_SIGNING_KEY_PASSWORD`。在本机私密环境中配置，不写进仓库文件。GitHub 使用的 `VITA_SIGNING_KEYSTORE_B64` 由发布流程解码；本地 Gradle 使用文件路径。
+生成的开源 Release APK 位于 `app/build/outputs/apk/release/`（如需使用自有证书签名，可在本地使用 `apksigner` 或配置私有 `signingConfigs`）。
 
-在 macOS 上可使用 Android Studio 自带 JBR：
+### 2. 官方 OTA 渠道本地构建（需持有对应发布密钥）
+
+可通过环境变量指定 keystore 路径与凭据（切勿写入仓库文件）：
 
 ```bash
-export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-export ANDROID_HOME="$HOME/Library/Android/sdk"
+export VITA_SIGNING_KEYSTORE_PATH="/secure/offline/path/vita-release.keystore"
+export VITA_SIGNING_STORE_PASSWORD="..."
+export VITA_SIGNING_KEY_ALIAS="..."
+export VITA_SIGNING_KEY_PASSWORD="..."
+
 ./gradlew :app:testPersonalUnitTest :app:lintPersonal :app:assemblePersonal
-python3 scripts/verify_apk.py --apk app/build/outputs/apk/personal/app-personal.apk --output-dir build/distribution
+python3 scripts/verify_apk.py \
+  --apk app/build/outputs/apk/personal/app-personal.apk \
+  --output-dir build/distribution
 ```
 
-原始 APK 在 `app/build/outputs/apk/personal/`，校验后的发布附件在 `build/distribution/`。普通 `assembleDebug` 会使用当前电脑的开发签名；新电脑自动生成的开发密钥不能用于覆盖原安装。
+校验通过的产物会输出至 `build/distribution/`。
 
-## 数据迁移与验证边界
+---
 
-当前 Room schema 版本为 16，没有破坏性迁移兜底。数据库变化必须增加版本、补充迁移并更新 schema，不允许通过删除数据库让升级成功。
+## 数据库迁移与验证边界
 
-仓库缺少历史 v4 schema，因此不能把所有历史版本迁移描述为已通过自动验证。CI、签名检查和 APK 静态检查能够验证构建产物；真机覆盖安装、健康记录保留、授权与同步仍需在有数据的实际设备上确认。本次建立发布流程时真机未连接，不能据此宣称这些检查已完成。
+- Vita 的 Room 数据库**不启用破坏性迁移兜底**。每次数据结构变动都必须递增 `VitaDatabase` 版本、编写无损 `Migration` 并提交导出 schema JSON（`app/schemas/`）。
+- 仓库缺少早期历史 v4 schema，因此自动化流程无法声称对包含 v4 在内的全部远古版本完成了端到端自动迁移验证。
+- CI 与 `scripts/verify_apk.py` 负责验证编译、单测、Lint、包标识与签名完整性；真实设备上的原地覆盖安装、历史健康数据保留、系统权限与第三方同步链路，仍需在有真实数据的 Android 设备上回归确认。

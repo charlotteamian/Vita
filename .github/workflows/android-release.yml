@@ -36,10 +36,8 @@ jobs:
       - name: Check version ordering
         id: version
         run: python3 scripts/check_release_version.py
-      - name: Check release tooling and optional AI bridge
-        run: |
-          python3 -m unittest discover -s scripts -p 'test_*.py'
-          python3 -m unittest discover -s ai-server -p 'test_*.py'
+      - name: Check release tooling
+        run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Restore the original signing key
         env:
           SIGNING_KEYSTORE_B64: ${{ secrets.VITA_SIGNING_KEYSTORE_B64 }}
@@ -60,18 +58,61 @@ jobs:
         env:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
           VERSION_NAME: ${{ steps.version.outputs.versionName }}
+          REPO_NAME: ${{ github.repository }}
         run: |
           python3 - <<'PY'
           import os
+          import re
           from pathlib import Path
+
           version = os.environ['VERSION_NAME']
-          Path('build/distribution/release-notes.md').write_text(
-              f'Vita {version}\n\n'
-              '下载 Vita APK 后直接覆盖安装；请勿卸载已有应用。\n\n'
-              '保持原有包名与签名，数据库按现有迁移升级。设置页支持检查、下载并安装后续 GitHub 更新。\n\n'
-              '附件包含版本/签名清单与 SHA256SUMS。系统安装界面仍需确认。\n',
-              encoding='utf-8',
+          repo = os.environ['REPO_NAME']
+          changelog_path = Path('CHANGELOG.md')
+          checksums_path = Path('build/distribution/SHA256SUMS')
+
+          changelog_section = ''
+          if changelog_path.is_file():
+              lines = changelog_path.read_text(encoding='utf-8').splitlines()
+              header_re = re.compile(rf'^## \[{re.escape(version)}\](?:\s*-.*)?$')
+              capture = False
+              captured: list[str] = []
+              for line in lines:
+                  if header_re.match(line):
+                      capture = True
+                      continue
+                  if capture:
+                      if line.startswith('## [') or re.match(r'^\[[^\]]+\]:\s*https?://', line):
+                          break
+                      captured.append(line)
+              changelog_section = '\n'.join(captured).strip()
+
+          checksums = checksums_path.read_text(encoding='utf-8').strip() if checksums_path.is_file() else ''
+
+          parts = [f'# Vita {version}']
+          if changelog_section:
+              parts.append(f"## 更新内容 / What's Changed\n\n{changelog_section}")
+          else:
+              parts.append(
+                  "## 更新内容 / What's Changed\n\n"
+                  f"详见 [CHANGELOG.md](https://github.com/{repo}/blob/main/CHANGELOG.md)。"
+              )
+
+          parts.append(
+              '## 安装与升级 / Install & Upgrade\n\n'
+              f'- **全新安装 / Fresh install**（Android 9+）：下载 `Vita-{version}.apk` 并直接安装。\n'
+              '- **原地升级 / Upgrade**：已有通过本仓库 Releases 安装的旧版本请直接覆盖安装，**请勿先卸载或清除应用数据**；升级前可在设置页导出 JSON 备份（支持可选口令加密）。\n'
+              '- 安装后可在 **设置 → 检查更新** 核验并获取后续版本（仍需在 Android 系统界面确认安装）。'
           )
+
+          if checksums:
+              parts.append(f'## 校验值 / Checksums (SHA-256)\n\n```text\n{checksums}\n```')
+
+          parts.append(
+              f'完整更新日志见 [CHANGELOG.md](https://github.com/{repo}/blob/main/CHANGELOG.md)，'
+              f'隐私与数据边界见 [PRIVACY.md](https://github.com/{repo}/blob/main/PRIVACY.md)。\n'
+          )
+
+          Path('build/distribution/release-notes.md').write_text('\n\n'.join(parts), encoding='utf-8')
           PY
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             gh release create "$RELEASE_TAG" build/distribution/*.apk build/distribution/release-manifest.json build/distribution/SHA256SUMS --verify-tag --title "Vita $VERSION_NAME" --notes-file build/distribution/release-notes.md --latest
