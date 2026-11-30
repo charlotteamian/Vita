@@ -145,7 +145,9 @@ fun SettingsScreen(navController: NavController) {
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             shape = MaterialTheme.shapes.medium,
-            modifier = Modifier.clickable { navController.navigate(ROUTE_HELP) },
+            modifier = Modifier.clickable {
+                navController.navigate(ROUTE_HELP) { launchSingleTop = true }
+            },
         ) {
             Row(
                 modifier = Modifier

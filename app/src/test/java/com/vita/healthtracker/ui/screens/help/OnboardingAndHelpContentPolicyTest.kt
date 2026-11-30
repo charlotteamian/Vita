@@ -67,11 +67,17 @@ class OnboardingAndHelpContentPolicyTest {
     fun `main activity gates onboarding cleanly and settings links to help`() {
         val mainActivity = projectFile("src/main/java/com/vita/healthtracker/MainActivity.kt").readText()
         val settingsScreen = projectFile("src/main/java/com/vita/healthtracker/ui/screens/settings/SettingsScreen.kt").readText()
+        val navHost = projectFile("src/main/java/com/vita/healthtracker/ui/navigation/VitaNavHost.kt").readText()
+        val onboardingScreen = projectFile("src/main/java/com/vita/healthtracker/ui/screens/onboarding/OnboardingScreen.kt").readText()
 
         assertTrue(mainActivity.contains("OnboardingGateState.Loading"))
         assertTrue(mainActivity.contains("OnboardingGateState.Required"))
         assertTrue(mainActivity.contains("OnboardingGateState.Completed"))
+        assertTrue(mainActivity.contains("if (currentDestination == null) return@LaunchedEffect"))
         assertTrue(settingsScreen.contains("ROUTE_HELP"))
+        assertTrue(navHost.contains("popBackStack(ROUTE_HELP, inclusive = true)"))
+        assertTrue(navHost.contains("popBackStack(ROUTE_ONBOARDING, inclusive = true)"))
+        assertTrue(onboardingScreen.contains("BackHandler("))
     }
 
     private fun stripComments(source: String): String =

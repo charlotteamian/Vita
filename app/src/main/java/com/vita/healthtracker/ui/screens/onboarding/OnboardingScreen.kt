@@ -1,5 +1,6 @@
 package com.vita.healthtracker.ui.screens.onboarding
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -9,11 +10,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,6 +58,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.vita.healthtracker.R
@@ -109,6 +113,14 @@ internal fun OnboardingContent(
         label = "onboardingAccent",
     )
 
+    BackHandler(enabled = !OnboardingCatalog.isFirstPage(pagerState.currentPage)) {
+        coroutineScope.launch {
+            pagerState.animateScrollToPage(
+                OnboardingCatalog.previousPage(pagerState.currentPage),
+            )
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -139,7 +151,9 @@ internal fun OnboardingContent(
         ) {
             // ─── 顶栏: 页码胶囊 + 跳过 ───
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -168,8 +182,6 @@ internal fun OnboardingContent(
                             color = VitaOnSurfaceMuted,
                         )
                     }
-                } else {
-                    Spacer(modifier = Modifier.height(40.dp))
                 }
             }
 
@@ -235,8 +247,9 @@ internal fun OnboardingContent(
                         onClick = onFinish,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
+                            .heightIn(min = 52.dp),
                         shape = RoundedCornerShape(16.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = VitaPrimary,
                             contentColor = VitaBackground,
@@ -247,6 +260,8 @@ internal fun OnboardingContent(
                                 if (isReplay) R.string.onboarding_replay_done else R.string.onboarding_get_started,
                             ),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
 
@@ -264,13 +279,16 @@ internal fun OnboardingContent(
                             },
                             modifier = Modifier
                                 .weight(0.9f)
-                                .height(48.dp),
+                                .heightIn(min = 48.dp),
                             shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             border = BorderStroke(1.dp, VitaOutline),
                         ) {
                             Text(
                                 text = stringResource(R.string.onboarding_prev),
                                 color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
 
@@ -278,8 +296,9 @@ internal fun OnboardingContent(
                             onClick = onOpenAccountAuth,
                             modifier = Modifier
                                 .weight(1.4f)
-                                .height(48.dp),
+                                .heightIn(min = 48.dp),
                             shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                             border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
                         ) {
                             Icon(
@@ -293,6 +312,7 @@ internal fun OnboardingContent(
                                 text = stringResource(R.string.onboarding_go_account_auth),
                                 color = accentColor,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -314,14 +334,17 @@ internal fun OnboardingContent(
                             },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(52.dp),
+                                .heightIn(min = 52.dp),
                             shape = RoundedCornerShape(16.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             border = BorderStroke(1.dp, VitaOutline),
                         ) {
                             Text(
                                 text = stringResource(R.string.onboarding_prev),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -336,8 +359,9 @@ internal fun OnboardingContent(
                         },
                         modifier = Modifier
                             .weight(if (isFirst) 1f else 1.35f)
-                            .height(52.dp),
+                            .heightIn(min = 52.dp),
                         shape = RoundedCornerShape(16.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = accentColor,
                             contentColor = VitaBackground,
@@ -346,6 +370,8 @@ internal fun OnboardingContent(
                         Text(
                             text = stringResource(R.string.onboarding_next),
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(

@@ -107,7 +107,10 @@ private fun VitaApp() {
         OnboardingGateState.Required -> {
             OnboardingScreen(
                 isReplay = false,
-                onFinish = { onboardingVm.completeOnboarding() },
+                onFinish = {
+                    pendingPostOnboardingRoute = null
+                    onboardingVm.completeOnboarding()
+                },
                 onOpenAccountAuth = {
                     pendingPostOnboardingRoute = "account_auth"
                     onboardingVm.completeOnboarding()
@@ -135,12 +138,13 @@ private fun VitaMainShell(
     val currentDestination = backStackEntry?.destination
     val showBottomBar = currentDestination?.route != ROUTE_ONBOARDING
 
-    LaunchedEffect(pendingRoute) {
+    LaunchedEffect(pendingRoute, currentDestination) {
         val target = pendingRoute ?: return@LaunchedEffect
-        onPendingRouteConsumed()
+        if (currentDestination == null) return@LaunchedEffect
         navController.navigate(target) {
             launchSingleTop = true
         }
+        onPendingRouteConsumed()
     }
 
     Scaffold(

@@ -88,16 +88,20 @@ fun VitaNavHost(
 
         composable(ROUTE_HELP) {
             HelpScreen(
-                onBack = { navController.popBackStack() },
-                onReplayOnboarding = { navController.navigate(ROUTE_ONBOARDING) },
-                onOpenAccountAuth = { navController.navigate("account_auth") },
+                onBack = { navController.popBackStack(ROUTE_HELP, inclusive = true) },
+                onReplayOnboarding = {
+                    navController.navigate(ROUTE_ONBOARDING) { launchSingleTop = true }
+                },
+                onOpenAccountAuth = {
+                    navController.navigate("account_auth") { launchSingleTop = true }
+                },
             )
         }
 
         composable(ROUTE_ONBOARDING) {
             OnboardingScreen(
                 isReplay = true,
-                onFinish = { navController.popBackStack() },
+                onFinish = { navController.popBackStack(ROUTE_ONBOARDING, inclusive = true) },
                 onOpenAccountAuth = {
                     navController.navigate("account_auth") {
                         popUpTo(ROUTE_ONBOARDING) { inclusive = true }
