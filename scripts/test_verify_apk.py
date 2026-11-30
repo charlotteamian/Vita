@@ -15,7 +15,7 @@ import verify_apk
 
 
 CERTIFICATE = "71b7801a44bd4ee9227e4c0e97e40c5b4b9432db68622a18c0aa58e65c7bb048"
-IDENTITY = verify_apk.DistributionIdentity("0.2.0", 2, "com.vita.healthtracker.debug", CERTIFICATE, "charlotteamian/Vita")
+IDENTITY = verify_apk.DistributionIdentity("0.2.0", 2, "com.vita.healthtracker.debug", CERTIFICATE, "example/vita")
 METADATA = verify_apk.ApkMetadata(IDENTITY.application_id, 2, "0.2.0", False)
 SIGNATURE_OUTPUT = f"Signer #1 certificate DN: CN=Android Debug\nSigner #1 certificate SHA-256 digest: {CERTIFICATE}\n"
 BADGING_OUTPUT = "package: name='com.vita.healthtracker.debug' versionCode='2' versionName='0.2.0' compileSdkVersion='35'\nsdkVersion:'28'\n"
@@ -24,7 +24,7 @@ BADGING_OUTPUT = "package: name='com.vita.healthtracker.debug' versionCode='2' v
 class PropertiesTests(unittest.TestCase):
     def load(self, version: str = "versionCode=2\nversionName=0.2.0\n", distribution: str | None = None):
         if distribution is None:
-            distribution = f"applicationId={IDENTITY.application_id}\nupdateRepository=charlotteamian/Vita\nsigningCertificateSha256={CERTIFICATE}\n"
+            distribution = f"applicationId={IDENTITY.application_id}\nupdateRepository=example/vita\nsigningCertificateSha256={CERTIFICATE}\n"
         with tempfile.TemporaryDirectory() as directory:
             version_path, distribution_path = Path(directory) / "version.properties", Path(directory) / "distribution.properties"
             version_path.write_text(version, encoding="utf-8")
@@ -32,7 +32,7 @@ class PropertiesTests(unittest.TestCase):
             return verify_apk.load_identity(version_path, distribution_path)
 
     def test_properties_load_version_and_normalize_certificate(self):
-        loaded = self.load(distribution=f"# update identity\napplicationId={IDENTITY.application_id}\nupdateRepository=charlotteamian/Vita\nsigningCertificateSha256={CERTIFICATE.upper()}\n")
+        loaded = self.load(distribution=f"# update identity\napplicationId={IDENTITY.application_id}\nupdateRepository=example/vita\nsigningCertificateSha256={CERTIFICATE.upper()}\n")
         self.assertEqual(loaded, IDENTITY)
 
     def test_rejects_missing_required_version_properties(self):
@@ -56,10 +56,10 @@ class PropertiesTests(unittest.TestCase):
                 self.load(text)
 
     def test_rejects_invalid_distribution_identity(self):
-        base = f"applicationId={IDENTITY.application_id}\nupdateRepository=charlotteamian/Vita\nsigningCertificateSha256={CERTIFICATE}\n"
+        base = f"applicationId={IDENTITY.application_id}\nupdateRepository=example/vita\nsigningCertificateSha256={CERTIFICATE}\n"
         mutations = (
             base.replace(IDENTITY.application_id, "bad-package"),
-            base.replace("charlotteamian/Vita", "https://github.com/charlotteamian/Vita"),
+            base.replace("example/vita", "https://github.com/example/vita"),
             base.replace(CERTIFICATE, "abc"),
             base.replace(f"signingCertificateSha256={CERTIFICATE}\n", ""),
         )

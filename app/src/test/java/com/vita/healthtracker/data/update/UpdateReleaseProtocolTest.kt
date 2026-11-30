@@ -72,26 +72,26 @@ class UpdateReleaseProtocolTest {
     }
 
     @Test fun onlyConfiguredRepositoryReleaseAssetsAreAccepted() {
-        val url = "https://github.com/charlotteamian/Vita/releases/download/v0.3.0/Vita-0.3.0.apk"
-        assertEquals(url, UpdateReleaseProtocol.assetUrl("charlotteamian/Vita", "v0.3.0", manifest.apk.name, url).toString())
+        val url = "https://github.com/example/vita/releases/download/v0.3.0/Vita-0.3.0.apk"
+        assertEquals(url, UpdateReleaseProtocol.assetUrl("example/vita", "v0.3.0", manifest.apk.name, url).toString())
         listOf(
             url.replace("https://", "http://"),
             url.replace("github.com", "github.com.evil.example"),
             url.replace("github.com", "user:password@github.com"),
             url.replace("github.com", "github.com:8443"),
-            url.replace("charlotteamian/Vita", "example/other-app"),
+            url.replace("example/vita", "example/other-app"),
             url.replace("v0.3.0", "v0.2.0"),
             "$url?redirect=1", "$url#fragment",
         ).forEach {
             assertError(UpdateError.InvalidRelease) {
-                UpdateReleaseProtocol.assetUrl("charlotteamian/Vita", "v0.3.0", manifest.apk.name, it)
+                UpdateReleaseProtocol.assetUrl("example/vita", "v0.3.0", manifest.apk.name, it)
             }
         }
     }
 
     @Test fun repositoryCannotInjectApiPathOrQuery() {
-        assertEquals("https://api.github.com/repos/charlotteamian/Vita/releases/latest", UpdateReleaseProtocol.apiUrl("charlotteamian/Vita"))
-        listOf("", "charlotteamian", "charlotteamian/Vita/extra", "charlotteamian/..", "charlotteamian/Vita?x=y").forEach {
+        assertEquals("https://api.github.com/repos/example/vita/releases/latest", UpdateReleaseProtocol.apiUrl("example/vita"))
+        listOf("", "example", "example/vita/extra", "example/..", "example/vita?x=y").forEach {
             assertError(UpdateError.NotConfigured) { UpdateReleaseProtocol.apiUrl(it) }
         }
     }

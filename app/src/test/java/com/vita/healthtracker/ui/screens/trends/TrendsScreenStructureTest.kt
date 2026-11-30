@@ -30,8 +30,6 @@ class TrendsScreenStructureTest {
 
         assertFalse(screen.contains("LongTermTrendCard("))
         assertFalse(viewModel.contains("LongTermTrendAnalyzer"))
-        assertFalse(screen.contains("charlotte", ignoreCase = true))
-        assertFalse(viewModel.contains("charlotte", ignoreCase = true))
         assertFalse(screen.contains("Mac 桥接"))
     }
 
