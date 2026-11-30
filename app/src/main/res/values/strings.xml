@@ -83,4 +83,183 @@
     <!-- 权限页 -->
     <string name="permission_rationale_title">为什么需要这些权限</string>
     <string name="permission_rationale_body">Vita 仅在本机读取你的健康数据用于展示和统计,不上传任何信息到云端。所有数据保存在你的设备上,可随时通过\"导出\"功能备份。</string>
+
+    <!-- ─── 新手教程与使用帮助 (Onboarding & Help Center) ─── -->
+    <string name="settings_help_entry_title">新手教程与使用帮助</string>
+    <string name="settings_help_entry_subtitle">重温新手引导，查阅数据同步、备份与常见问题</string>
+
+    <!-- Onboarding 通用操作 -->
+    <string name="onboarding_step_progress">%1$d / %2$d</string>
+    <string name="onboarding_skip">跳过</string>
+    <string name="onboarding_prev">上一步</string>
+    <string name="onboarding_next">下一步</string>
+    <string name="onboarding_get_started">开始使用</string>
+    <string name="onboarding_replay_done">完成并返回</string>
+    <string name="onboarding_go_account_auth">前往账号授权</string>
+
+    <!-- Onboarding Slide 1: 欢迎与核心价值 -->
+    <string name="onboarding_slide_1_tag">本地优先 · 多源聚合</string>
+    <string name="onboarding_slide_1_title">把你的健康数据，收回本机</string>
+    <string name="onboarding_slide_1_subtitle">Vita 是你的个人健康追踪中心，将多品牌手表与手机数据统一汇总在设备本地。</string>
+    <string name="onboarding_slide_1_point_1">通过 Health Connect 汇总佳明、三星、小米等手表的步数、心率、睡眠与运动数据。</string>
+    <string name="onboarding_slide_1_point_2">支持佳明直连同步与 Apple 健康导出包导入，手机步数传感器可在缺手表数据时自动补齐。</string>
+    <string name="onboarding_slide_1_point_3">全维度日/周/月/年统计清晰可见，常规健康记录始终保存在你的手机本地。</string>
+
+    <!-- Onboarding Slide 2: 连接数据源 -->
+    <string name="onboarding_slide_2_tag">数据源接入</string>
+    <string name="onboarding_slide_2_title">两步接通手表与历史记录</string>
+    <string name="onboarding_slide_2_subtitle">随时在「今日」右上角进入「设置」，按你的设备完成授权即可开始同步。</string>
+    <string name="onboarding_slide_2_point_1">Health Connect：Android 14+ 系统内置，Android 13 及以下按提示安装后授予读取权限即可。</string>
+    <string name="onboarding_slide_2_point_2">佳明直连：在「设置 → 账号授权」分别支持国区 (garmin.cn) 与国际区 (garmin.com) 登录。</string>
+    <string name="onboarding_slide_2_point_3">按需选择最近一周、一月、一年或全部历史同步，支持前台保活与每 3 小时自动增量拉取。</string>
+
+    <!-- Onboarding Slide 3: 今日与深度统计 -->
+    <string name="onboarding_slide_3_tag">今日看板 · 深度数据</string>
+    <string name="onboarding_slide_3_title">每日状态与长期曲线，一目了然</string>
+    <string name="onboarding_slide_3_subtitle">「今日」聚焦当下状态与恢复指标，「数据」提供多周期图表与可编辑明细。</string>
+    <string name="onboarding_slide_3_point_1">在「设置 → 首页数据项」自由开关步数、HRV、压力、血氧、身体电量与睡眠等卡片。</string>
+    <string name="onboarding_slide_3_point_2">睡眠按醒来日期归属，避免前一夜数据串日；点击身体电量或睡眠卡片可查看当日曲线与分期。</string>
+    <string name="onboarding_slide_3_point_3">「数据」页支持日历检索、日/周/月/年/全部视图与运动详情编辑，本地修改不会被同步覆盖。</string>
+
+    <!-- Onboarding Slide 4: 生活记录与可选 AI 洞察 -->
+    <string name="onboarding_slide_4_tag">日常记录 · 可选 AI</string>
+    <string name="onboarding_slide_4_title">记录周期、习惯与心情，按需开启 AI</string>
+    <string name="onboarding_slide_4_subtitle">在「记录」页随手记下生活节奏，也可在「趋势」与「今日」按需发起跨维度 AI 解读。</string>
+    <string name="onboarding_slide_4_point_1">生理期预测与症状记录：支持周期阶段推算，手动经期记录可同步写回 Health Connect。</string>
+    <string name="onboarding_slide_4_point_2">习惯与心情日志：自定义每日习惯打卡与多周期补签，记录情绪备注并按设定时刻提醒。</string>
+    <string name="onboarding_slide_4_point_3">可选 AI 分析：支持家里 Mac 局域网桥接或配置自有 API Key 直连主流大模型。</string>
+    <string name="onboarding_slide_4_note">隐私说明：常规健康与生活数据仅存本机；仅在你手动点击 AI 分析时，才会将所选时间段的健康摘要与情绪备注发送至你指定的模型服务。</string>
+
+    <!-- Onboarding Slide 5: 隐私掌控与本地备份 -->
+    <string name="onboarding_slide_5_tag">数据自主 · 本地备份</string>
+    <string name="onboarding_slide_5_title">你的数据归你掌控，随时可备份</string>
+    <string name="onboarding_slide_5_subtitle">支持通过系统文件选择器随时导出与恢复完整 JSON 备份，换机与升级更安心。</string>
+    <string name="onboarding_slide_5_point_1">在「设置 → 本地备份」导出 JSON 到手机目录、网盘或邮件，随时一键导入恢复。</string>
+    <string name="onboarding_slide_5_point_2">备份包含健康快照、睡眠、心率、运动、经期、情绪、习惯与 Garmin 原始归档记录。</string>
+    <string name="onboarding_slide_5_point_3">支持在设置页检查 GitHub 应用更新，校验签名一致后覆盖安装并保留本机数据。</string>
+    <string name="onboarding_slide_5_note">提示：JSON 备份不含第三方账号登录凭据、AI API Key 与偏好设置，换机后需重新配置。</string>
+
+    <!-- Help Center 使用帮助 -->
+    <string name="help_title">使用帮助</string>
+    <string name="help_back">返回</string>
+    <string name="help_hero_title">新手教程与使用指南</string>
+    <string name="help_hero_subtitle">随时重温 5 页核心引导，或按分类查阅同步、功能说明、备份与常见问题。</string>
+    <string name="help_replay_onboarding">重新查看新手教程</string>
+    <string name="help_expand_all">展开全部</string>
+    <string name="help_collapse_all">全部收起</string>
+
+    <!-- Help 分类标签 -->
+    <string name="help_cat_quick_start">快速上手</string>
+    <string name="help_cat_quick_start_sub">3 步完成初始配置，立即开始同步你的健康数据</string>
+    <string name="help_cat_sync">数据同步</string>
+    <string name="help_cat_sync_sub">Health Connect、佳明直连、Apple 健康导入与后台保活说明</string>
+    <string name="help_cat_features">功能说明</string>
+    <string name="help_cat_features_sub">今日看板、数据统计、日常记录与可选 AI 分析详解</string>
+    <string name="help_cat_backup">备份与更新</string>
+    <string name="help_cat_backup_sub">JSON 导出恢复边界与应用覆盖更新安全建议</string>
+    <string name="help_cat_faq">常见问题</string>
+    <string name="help_cat_faq_sub">同步异常、数据缺失、运动分类与隐私边界解答</string>
+
+    <!-- 快速上手 3 步清单 -->
+    <string name="help_qs_step_label">步骤 %1$d</string>
+    <string name="help_qs_step_1_title">授权 Health Connect 或登录佳明账号</string>
+    <string name="help_qs_step_1_desc">在「设置」顶部完成 Health Connect 权限授权（适合佳明/三星/小米等）；如需更完整的佳明指标（压力、HRV、身体电量、睡眠评分与全量归档），进入「账号授权」登录国区或国际区佳明账号。</string>
+    <string name="help_qs_step_1_action">前往账号授权</string>
+    <string name="help_qs_step_2_title">发起首次同步并选择历史范围</string>
+    <string name="help_qs_step_2_desc">回到「今日」页点击右上同步按钮，按需选择「最近一周 / 最近一月 / 最近一年 / 全部」。首次同步大范围数据时请保持网络畅通，切换页面不会中断进度。</string>
+    <string name="help_qs_step_3_title">定制首页指标并开始日常记录</string>
+    <string name="help_qs_step_3_desc">在「设置 → 首页数据项」勾选常用卡片，可按需开启记录提醒或自动天气。底部四个标签页分别对应「今日」「记录」「数据」「趋势」，点击「今日」右上角齿轮随时回到设置。</string>
+    <string name="help_qs_nav_overview_title">四个底部标签页与设置入口</string>
+    <string name="help_qs_nav_overview_body">今日：每日状态评分、指标卡片、今日运动与同步控制\n记录：习惯打卡、情绪日志与生理期管理\n数据：数据日历、日/周/月/年/全部图表、Garmin 全量数据与运动明细\n趋势：近三月 / 近一年 / 全部可选 AI 长期洞察\n设置：从「今日」页右上角齿轮进入</string>
+
+    <!-- 数据同步指南 -->
+    <string name="help_sync_hc_title">Health Connect 接入（Android 13 vs 14+）</string>
+    <string name="help_sync_hc_summary">系统级健康数据中枢，桥接多品牌手表与运动 App</string>
+    <string name="help_sync_hc_b1">Android 14 及以上系统已内置 Health Connect，直接在「设置」点击「授权数据读取」即可。</string>
+    <string name="help_sync_hc_b2">Android 13 及以下设备需先从应用商店安装或更新 Health Connect，再返回 Vita 授权。</string>
+    <string name="help_sync_hc_b3">请同时在各品牌手表 App（如 Garmin Connect、Samsung Health、小米运动健康）内开启写入 Health Connect。</string>
+    <string name="help_sync_hc_tip">提示：Vita 仅申请健康数据读取权限，以及用于写回手动经期记录的月经流量写入权限。</string>
+
+    <string name="help_sync_garmin_title">佳明直连与多区服同步范围</string>
+    <string name="help_sync_garmin_summary">支持国区 (garmin.cn) 与国际区 (garmin.com) 独立连接</string>
+    <string name="help_sync_garmin_b1">两个区服卡片相互独立，支持邮箱密码登录与两步验证 (MFA) 验证码，登录凭据仅加密保存在本机。</string>
+    <string name="help_sync_garmin_b2">可按区服或从「今日」同步菜单选择范围：最近一周、最近一月、最近一年或全部历史。</string>
+    <string name="help_sync_garmin_b3">已归档过的历史日期在重复同步时会自动跳过以提速，今天与最近两天始终会刷新最新记录。</string>
+    <string name="help_sync_garmin_tip">提示：同步过程支持随时点击停止按钮安全取消，已保存的日期数据不会丢失。</string>
+
+    <string name="help_sync_apple_phone_title">Apple 健康导入与手机步数补齐</string>
+    <string name="help_sync_apple_phone_summary">支持 iPhone 历史迁移与无表时的手机步数兜底</string>
+    <string name="help_sync_apple_phone_b1">Apple 健康导入：在 iPhone「健康」App 导出所有健康数据获得 export.zip，在「账号授权」页选择该文件导入。</string>
+    <string name="help_sync_apple_phone_b2">手机自身数据：授予「身体活动」权限后，手机内置步数传感器可自动记录步数、距离与活跃消耗。</string>
+    <string name="help_sync_apple_phone_b3">智能优先级：手机步数只在缺少手表数据的日期补齐，绝不会覆盖同日已有的佳明、Health Connect 或 Apple 健康记录。</string>
+
+    <string name="help_sync_bg_title">前台保活与定时后台同步</string>
+    <string name="help_sync_bg_summary">长时间拉取不中断，日常自动保持最新</string>
+    <string name="help_sync_bg_b1">手动同步运行在应用级协调器中，切换页面不会中断，同时会启动前台服务通知并保持唤醒以降低锁屏休眠影响。</string>
+    <string name="help_sync_bg_b2">后台定时任务每 3 小时在联网时自动执行增量同步，即使 Health Connect 不可用也会继续同步已登录的佳明账号。</string>
+    <string name="help_sync_bg_tip">提示：如遇系统省电策略频繁终止大范围同步，建议在系统设置中允许 Vita 通知权限与后台无限制运行。</string>
+
+    <!-- 核心功能说明 -->
+    <string name="help_feat_today_title">今日看板与睡眠归属规则</string>
+    <string name="help_feat_today_summary">状态评分、可定制卡片与精准的当日睡眠视图</string>
+    <string name="help_feat_today_b1">顶部可切换任意历史日期并一键「回到今日」，展示当日状态评分、简报、异常提醒与各项核心指标。</string>
+    <string name="help_feat_today_b2">在「设置 → 首页数据项」可逐项开关要显示的卡片（至少保留 1 项），点击身体电量、睡眠或运动卡片可进入对应详情。</string>
+    <string name="help_feat_today_b3">睡眠记录按醒来日期归属到当天（例如昨晚入睡、今早醒来归入今天），避免前一夜睡眠串日。</string>
+
+    <string name="help_feat_stats_title">数据日历、多周期统计与运动编辑</string>
+    <string name="help_feat_stats_summary">日/周/月/年/全部图表、Garmin 全量归档与自定义运动</string>
+    <string name="help_feat_stats_b1">顶部数据日历高亮有真实记录的日期，选中日期后可打开「Garmin 全量数据」查看该日归档曲线与中文指标。</string>
+    <string name="help_feat_stats_b2">支持日/周/月/年/全部视图：日视图附带昨日、过去三天与过去七天汇总；周视图起始日可在「设置 → 一周开始日」切换周一或周日。</string>
+    <string name="help_feat_stats_b3">点击任意运动记录可查看心率曲线与详细参数，并可修改标题、分类、备注或删除隐藏；所有本地编辑在后续同步中都会保留。</string>
+
+    <string name="help_feat_life_title">记录页：习惯、情绪与生理期</string>
+    <string name="help_feat_life_summary">集中记录日常主动打卡，沉淀个人生活节律</string>
+    <string name="help_feat_life_b1">习惯记录：自由创建个人习惯并每日 ✓/× 打卡，进入习惯详情可按 1 天/7 天/4 周/12 周查看并补打卡。</string>
+    <string name="help_feat_life_b2">情绪日志：记录当下心情标签、自定义情绪与文字备注，可在「设置 → 记录提醒」选择每日提醒时刻。</string>
+    <string name="help_feat_life_b3">生理期追踪：记录经期、点滴出血与身体症状，自动推算当前阶段与下次预计日期；手动记录的经期会同步写回 Health Connect。</string>
+
+    <string name="help_feat_ai_title">趋势页与可选 AI 分析（隐私边界）</string>
+    <string name="help_feat_ai_summary">按需获取今日解读与跨周期深度洞察，完全由你控制</string>
+    <string name="help_feat_ai_b1">「今日」页支持「AI 今日解读」，「趋势」页支持近三月、近一年与全部区间的长期跨维度分析，并按区间独立缓存上次结果。</string>
+    <string name="help_feat_ai_b2">在「设置 → 通用设置 → AI 分析」可选两种模式：Mac 局域网桥接（需同一 Wi-Fi 并手动填写地址与口令）或 API 直连（使用你自己的模型 API Key）。</string>
+    <string name="help_feat_ai_b3">数据边界：常规健康数据保存在手机本地；仅当你手动点击 AI 分析时，才会将所选范围的聚合摘要与情绪备注发送至你选择的模型服务。不配置或不使用 AI 时不会向外发送任何分析数据。</string>
+    <string name="help_feat_ai_tip">提示：天气自动获取同样默认关闭，仅在你手动开启并授予大致位置权限后才会向 Open-Meteo 获取每日天气。</string>
+
+    <!-- 数据备份与恢复 -->
+    <string name="help_backup_flow_title">通过系统文件选择器导出与恢复</string>
+    <string name="help_backup_flow_summary">标准 JSON 格式，完全离线自主保管</string>
+    <string name="help_backup_flow_b1">导出：进入「设置 → 本地备份 → 导出全部数据 (JSON)」，通过 Android 系统文件选择器 (SAF) 保存到本机文件夹、网盘或发送给自己。</string>
+    <string name="help_backup_flow_b2">恢复：点击「从备份导入」选择之前导出的 JSON 文件即可合并恢复记录。</string>
+    <string name="help_backup_flow_b3">系统自动云备份已关闭数据库同步，数据留存完全由你自己掌控。</string>
+
+    <string name="help_backup_scope_title">备份包含与不包含哪些内容？</string>
+    <string name="help_backup_scope_summary">清楚区分健康数据记录与本机敏感配置</string>
+    <string name="help_backup_scope_b1">包含内容：每日健康快照、睡眠记录、心率采样、运动明细与本地编辑、身体电量曲线、Garmin 原始归档、经期记录、情绪与自定义情绪、习惯定义与打卡、天气记录及同步标记。</string>
+    <string name="help_backup_scope_b2">不包含内容：佳明账号登录态/凭据、AI API Key / 桥接口令、首页显示偏好、一周开始日与提醒设置。</string>
+    <string name="help_backup_scope_tip">建议：换机恢复备份后，请前往设置重新授权 Health Connect、登录账号并核对偏好设置。</string>
+
+    <string name="help_backup_update_title">应用更新与数据保护建议</string>
+    <string name="help_backup_update_summary">签名校验覆盖安装，避免误卸载导致数据丢失</string>
+    <string name="help_backup_update_b1">在「设置 → 应用更新」可直接检查 GitHub 新版本；下载完成后会自动校验包名、版本号与签名证书。</string>
+    <string name="help_backup_update_b2">校验通过后直接覆盖安装即可保留全部本地数据库与设置，切勿先卸载旧版 Vita。</string>
+    <string name="help_backup_update_b3">进行大版本升级或更换设备前，强烈建议先导出一次 JSON 备份作为双重保险。</string>
+
+    <!-- 常见问题 FAQ -->
+    <string name="help_faq_1_q">为什么某些日期没有数据，或步数/卡路里显示为空？</string>
+    <string name="help_faq_1_a">首先确认在「今日」同步菜单选择了覆盖目标日期的时间范围（如最近一月、一年或全部），并确认手表 App 已把数据同步到服务器或 Health Connect。此外，未佩戴手表时设备常会生成仅含固定基础代谢 (BMR) 的空记录，Vita 会自动过滤此类无真实信号的幽灵数据，避免污染图表与日历。</string>
+
+    <string name="help_faq_2_q">提示 Health Connect 不可用或点击授权没有反应怎么办？</string>
+    <string name="help_faq_2_a">Android 14 及以上系统内置 Health Connect，可在系统设置搜索「Health Connect → 应用权限 → Vita」手动检查开关；Android 13 及以下设备需先在应用商店安装或更新 Health Connect 应用。若当前手机确实不支持 Health Connect，你仍可直接登录佳明账号同步，或导入 Apple 健康导出包、开启手机自身步数记录。</string>
+
+    <string name="help_faq_3_q">佳明同步较慢或在切后台/锁屏后中断怎么办？</string>
+    <string name="help_faq_3_a">首次同步一年或全部历史时会拉取多类健康接口，耗时相对较长。手动同步时 Vita 会启用前台服务通知并保持唤醒，请确保授予通知权限，并在手机系统电池设置中将 Vita 设为允许后台运行/不受省电限制。已经归档过的历史日期在后续同步中会自动跳过，日常增量同步会很快完成。</string>
+
+    <string name="help_faq_4_q">为什么有的步行被归类为「强度健身」，或者深夜短步行没出现在统计里？</string>
+    <string name="help_faq_4_a">为了区分日常散步与高强度训练，当步行或跑步机记录的平均心率较高、单位时间热量消耗较高或爬升较大时，Vita 会自动将其归类为「强度健身」；同时，凌晨时段极短且低强度的疑似误触发自动步行会从统计列表中自动隐藏。如自动分类与实际不符，可点进该条运动详情手动修改分类。</string>
+
+    <string name="help_faq_5_q">如何修改运动标题、分类、备注，或删除误记录的运动？</string>
+    <string name="help_faq_5_a">在「今日」页的运动卡片或「数据」页的运动明细列表中点击任意一条记录进入运动详情页，即可自定义标题、切换运动分类、补充文字备注或将其删除隐藏。所有本地修改都会安全保留，后续重新同步佳明或 Health Connect 时不会被覆盖还原。</string>
+
+    <string name="help_faq_6_q">Vita 会把我的健康数据上传到云端吗？AI 分析如何保护隐私？</string>
+    <string name="help_faq_6_a">你的常规健康、睡眠、运动、经期、习惯与情绪数据均保存在手机本地数据库，Vita 本身没有云端账号或数据收集服务器。需要注意两项可选联网功能：一是「AI 分析」，仅在你手动点击分析时，才会把所选时间段的健康摘要与情绪备注发送给你自行配置的模型服务（或你自己的局域网 Mac 桥接）；二是「自动获取天气」，默认关闭，开启后仅使用大致位置向 Open-Meteo 查询天气。</string>
 </resources>

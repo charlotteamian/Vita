@@ -12,6 +12,7 @@ import com.vita.healthtracker.data.AppContainer
 import com.vita.healthtracker.ui.screens.account.AccountAuthViewModel
 import com.vita.healthtracker.ui.screens.garmin.GarminDataDetailViewModel
 import com.vita.healthtracker.ui.screens.life.LifeViewModel
+import com.vita.healthtracker.ui.screens.onboarding.OnboardingViewModel
 import com.vita.healthtracker.ui.screens.settings.SettingsViewModel
 import com.vita.healthtracker.ui.screens.today.BodyBatteryDetailViewModel
 import com.vita.healthtracker.ui.screens.stats.StatsViewModel
@@ -82,6 +83,8 @@ class VitaViewModelFactory(private val container: AppContainer) : ViewModelProvi
                 container.syncCoordinator,
                 container.appleHealthImporter,
             ) as T
+        modelClass.isAssignableFrom(OnboardingViewModel::class.java) ->
+            OnboardingViewModel(container.settingsPreferences) as T
         else -> error("Unknown ViewModel ${modelClass.name}")
     }
 }

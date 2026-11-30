@@ -171,6 +171,15 @@ class SettingsPreferences(context: Context) {
         LocalTime.of(h.toInt(), m.toInt())
     }.getOrNull()
 
+    /** 是否已完成首次启动新手教程。 */
+    val hasCompletedOnboarding: Flow<Boolean> = ds.data.map { prefs ->
+        prefs[KEY_ONBOARDING_COMPLETED] ?: false
+    }
+
+    suspend fun setOnboardingCompleted(completed: Boolean) {
+        ds.edit { it[KEY_ONBOARDING_COMPLETED] = completed }
+    }
+
     companion object {
         const val AI_MODE_LAN = "lan"
         const val AI_MODE_API = "api"
@@ -195,5 +204,6 @@ class SettingsPreferences(context: Context) {
         private val KEY_WEATHER_AUTO = booleanPreferencesKey("weather_auto_enabled")
         private val KEY_REMINDER_ENABLED = booleanPreferencesKey("reminder_enabled")
         private val KEY_REMINDER_TIMES = stringPreferencesKey("reminder_times")
+        private val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
     }
 }

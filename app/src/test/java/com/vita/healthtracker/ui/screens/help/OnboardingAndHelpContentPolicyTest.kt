@@ -1,0 +1,87 @@
+package com.vita.healthtracker.ui.screens.help
+
+import java.io.File
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OnboardingAndHelpContentPolicyTest {
+
+    @Test
+    fun `onboarding and help files never mention badge system`() {
+        val checkedFiles = listOf(
+            "src/main/java/com/vita/healthtracker/domain/OnboardingCatalog.kt",
+            "src/main/java/com/vita/healthtracker/domain/HelpCenterCatalog.kt",
+            "src/main/java/com/vita/healthtracker/ui/screens/onboarding/OnboardingScreen.kt",
+            "src/main/java/com/vita/healthtracker/ui/screens/onboarding/OnboardingViewModel.kt",
+            "src/main/java/com/vita/healthtracker/ui/screens/help/HelpScreen.kt",
+        )
+        val forbiddenTerms = listOf("徽章", "勋章", "badge", "Badge")
+
+        checkedFiles.forEach { path ->
+            val content = projectFile(path).readText()
+            forbiddenTerms.forEach { term ->
+                assertFalse("$path must not contain $term", content.contains(term))
+            }
+        }
+
+        val stringsXml = projectFile("src/main/res/values/strings.xml").readText()
+        val sectionMarker = "新手教程与使用帮助 (Onboarding & Help Center)"
+        assertTrue(stringsXml.contains(sectionMarker))
+        val newStringsSection = stringsXml.substringAfter(sectionMarker)
+        forbiddenTerms.forEach { term ->
+            assertFalse("Onboarding/Help strings must not contain $term", newStringsSection.contains(term))
+        }
+    }
+
+    @Test
+    fun `onboarding and help composables contain no hardcoded chinese string literals`() {
+        val uiFiles = listOf(
+            "src/main/java/com/vita/healthtracker/ui/screens/onboarding/OnboardingScreen.kt",
+            "src/main/java/com/vita/healthtracker/ui/screens/help/HelpScreen.kt",
+        )
+        val stringLiteralWithCjk = Regex("\"[^\"]*[\\u4E00-\\u9FFF][^\"]*\"")
+
+        uiFiles.forEach { path ->
+            val codeWithoutComments = stripComments(projectFile(path).readText())
+            val match = stringLiteralWithCjk.find(codeWithoutComments)
+            assertTrue(
+                "$path should use strings.xml instead of hardcoded UI string: ${match?.value}",
+                match == null,
+            )
+        }
+    }
+
+    @Test
+    fun `privacy copy accurately explains optional ai cloud boundary`() {
+        val stringsXml = projectFile("src/main/res/values/strings.xml").readText()
+        val newStringsSection = stringsXml.substringAfter("新手教程与使用帮助 (Onboarding & Help Center)")
+
+        assertTrue(newStringsSection.contains("发送至你指定的模型服务"))
+        assertTrue(newStringsSection.contains("不包含内容"))
+        assertFalse(newStringsSection.contains("AI 完全不上云"))
+        assertFalse(newStringsSection.contains("AI 100% 离线"))
+    }
+
+    @Test
+    fun `main activity gates onboarding cleanly and settings links to help`() {
+        val mainActivity = projectFile("src/main/java/com/vita/healthtracker/MainActivity.kt").readText()
+        val settingsScreen = projectFile("src/main/java/com/vita/healthtracker/ui/screens/settings/SettingsScreen.kt").readText()
+
+        assertTrue(mainActivity.contains("OnboardingGateState.Loading"))
+        assertTrue(mainActivity.contains("OnboardingGateState.Required"))
+        assertTrue(mainActivity.contains("OnboardingGateState.Completed"))
+        assertTrue(settingsScreen.contains("ROUTE_HELP"))
+    }
+
+    private fun stripComments(source: String): String =
+        source
+            .replace(Regex("/\\*[\\s\\S]*?\\*/"), "")
+            .replace(Regex("//.*"), "")
+
+    private fun projectFile(path: String): File {
+        val moduleFile = File(path)
+        if (moduleFile.exists()) return moduleFile
+        return File("app/$path")
+    }
+}

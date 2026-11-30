@@ -19,6 +19,11 @@ import com.vita.healthtracker.ui.screens.today.TodayScreen
 import com.vita.healthtracker.ui.screens.trends.TrendsScreen
 import com.vita.healthtracker.ui.screens.life.SleepDayDetailScreen
 import com.vita.healthtracker.ui.screens.life.SleepDetailScreen
+import com.vita.healthtracker.ui.screens.help.HelpScreen
+import com.vita.healthtracker.ui.screens.onboarding.OnboardingScreen
+
+const val ROUTE_HELP = "help"
+const val ROUTE_ONBOARDING = "onboarding"
 
 @androidx.compose.material3.ExperimentalMaterial3Api
 @Composable
@@ -79,6 +84,27 @@ fun VitaNavHost(
         ) { backStackEntry ->
             val date = backStackEntry.arguments?.getString("date") ?: return@composable
             GarminDataDetailScreen(dateText = date, onBack = { navController.popBackStack() })
+        }
+
+        composable(ROUTE_HELP) {
+            HelpScreen(
+                onBack = { navController.popBackStack() },
+                onReplayOnboarding = { navController.navigate(ROUTE_ONBOARDING) },
+                onOpenAccountAuth = { navController.navigate("account_auth") },
+            )
+        }
+
+        composable(ROUTE_ONBOARDING) {
+            OnboardingScreen(
+                isReplay = true,
+                onFinish = { navController.popBackStack() },
+                onOpenAccountAuth = {
+                    navController.navigate("account_auth") {
+                        popUpTo(ROUTE_ONBOARDING) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+            )
         }
     }
 }

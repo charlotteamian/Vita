@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.CloudDownload
@@ -77,6 +78,7 @@ import com.vita.healthtracker.data.ai.AiApiPresets
 import com.vita.healthtracker.data.healthconnect.HealthConnectManager
 import com.vita.healthtracker.data.prefs.SettingsPreferences
 import com.vita.healthtracker.domain.HomeMetric
+import com.vita.healthtracker.ui.navigation.ROUTE_HELP
 import com.vita.healthtracker.ui.theme.VitaError
 import com.vita.healthtracker.ui.theme.VitaGradients
 import com.vita.healthtracker.ui.theme.VitaTertiary
@@ -139,6 +141,49 @@ fun SettingsScreen(navController: NavController) {
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        // ─── 新手教程与使用帮助入口 (跳转到 HelpScreen) ────────────
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.clickable { navController.navigate(ROUTE_HELP) },
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(VitaGradients.primaryAccent, MaterialTheme.shapes.medium)
+                    .padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.HelpOutline,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 12.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_help_entry_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        stringResource(R.string.settings_help_entry_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
+                Icon(
+                    Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
         // ─── Health Connect Card ────────────────────────────────
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
