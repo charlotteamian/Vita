@@ -5,14 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.vita.healthtracker.data.local.entity.HabitCheckIn
 import com.vita.healthtracker.data.local.entity.HabitDefinition
 import com.vita.healthtracker.data.local.entity.CycleEntry
-import com.vita.healthtracker.data.local.entity.DailyHealthSnapshot
-import com.vita.healthtracker.data.local.entity.ExerciseSession
 import com.vita.healthtracker.data.local.entity.MoodEntry
 import com.vita.healthtracker.data.local.entity.WeatherEntry
-import com.vita.healthtracker.data.prefs.SettingsPreferences
 import com.vita.healthtracker.data.repository.CycleRepository
 import com.vita.healthtracker.data.repository.HabitRepository
-import com.vita.healthtracker.data.repository.HealthRepository
 import com.vita.healthtracker.data.repository.MoodRepository
 import com.vita.healthtracker.data.repository.WeatherRepository
 import com.vita.healthtracker.domain.BayesianCycleModel
@@ -21,22 +17,17 @@ import com.vita.healthtracker.domain.CyclePeriod
 import com.vita.healthtracker.domain.CycleRecordType
 import com.vita.healthtracker.domain.CyclePrediction
 import com.vita.healthtracker.domain.DayStatus
-import com.vita.healthtracker.domain.FitnessBadgeEvaluator
-import com.vita.healthtracker.domain.FitnessProgress
-import com.vita.healthtracker.domain.HabitBadgeCatalog
+import com.vita.healthtracker.domain.HabitStreakCalculator
 import com.vita.healthtracker.domain.Mood
 import com.vita.healthtracker.domain.MoodAggregator
 import com.vita.healthtracker.domain.MoodDaily
 import com.vita.healthtracker.domain.MoodShape
-import com.vita.healthtracker.domain.PredictionConfidence
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -55,16 +46,6 @@ data class LifeUiState(
     val habitCheckIns: List<HabitCheckIn> = emptyList(),
     val habitCurrentStreakDays: Int = 0,
     val habitLongestStreakDays: Int = 0,
-    val earnedBadgeIds: Set<String> = emptySet(),
-    val earnedBadgeTokens: Set<String> = emptySet(),
-    val earnedBadgeCounts: Map<String, Int> = emptyMap(),
-    val earnedBadgeTotalCount: Int = 0,
-    val shownBadgeTokens: Set<String> = emptySet(),
-    val badgeUnlockDates: Map<String, String> = emptyMap(),
-    // ── 健身徽章 ──
-    val fitnessEarnedIds: Set<String> = emptySet(),
-    val fitnessProgress: Map<String, FitnessProgress> = emptyMap(),
-    val shownFitnessBadgeIds: Set<String> = emptySet(),
     // ── 贝叶斯预测 ──
     val prediction: CyclePrediction? = null,
     val todayStatus: DayStatus = DayStatus.UNKNOWN,
@@ -73,15 +54,12 @@ data class LifeUiState(
 
 class LifeViewModel(
     private val cycleRepo: CycleRepository,
-    private val healthRepo: HealthRepository,
     private val habitRepo: HabitRepository,
     private val moodRepo: MoodRepository,
     private val weatherRepo: WeatherRepository,
-    private val settingsPreferences: SettingsPreferences,
 ) : ViewModel() {
 
     val state: StateFlow<LifeUiState> = run {
-        val now = Instant.now()
         val zone = ZoneId.systemDefault()
         val today = LocalDate.now()
 
@@ -115,58 +93,24 @@ class LifeViewModel(
             base,
             habitRepo.observeActiveHabits(),
             habitRepo.observeCheckIns(today.minusDays(364), today),
-            settingsPreferences.shownHabitBadgeTokens,
-            settingsPreferences.badgeUnlockDates,
-        ) { baseState, habits, checkIns, shownTokens, unlockDates ->
+        ) { baseState, habits, checkIns ->
             val currentStreak = habits.maxOfOrNull { habit ->
-                HabitBadgeCatalog.currentStreak(checkIns, today, habit.id)
+                HabitStreakCalculator.currentStreak(checkIns, today, habit.id)
             } ?: 0
             val longestStreak = habits.maxOfOrNull { habit ->
-                HabitBadgeCatalog.longestStreak(checkIns, habit.id)
+                HabitStreakCalculator.longestStreak(checkIns, habit.id)
             } ?: 0
-            val earnedTokens = HabitBadgeCatalog.earnedBadgeTokens(habits, checkIns)
-            val earnedCounts = HabitBadgeCatalog.earnedCountsByBadge(earnedTokens)
             baseState.copy(
                 habits = habits,
                 habitCheckIns = checkIns,
                 habitCurrentStreakDays = currentStreak,
                 habitLongestStreakDays = longestStreak,
-                earnedBadgeIds = earnedCounts.keys,
-                earnedBadgeTokens = earnedTokens,
-                earnedBadgeCounts = earnedCounts,
-                earnedBadgeTotalCount = earnedCounts.values.sum(),
-                shownBadgeTokens = shownTokens,
-                badgeUnlockDates = unlockDates,
             )
-        }.let { withHabits ->
-            val fitnessFrom = today.minusDays(365L).atStartOfDay(zone).toInstant()
-            combine(
-                withHabits,
-                healthRepo.exerciseRange(fitnessFrom, now),
-                healthRepo.dailyRange(today.minusDays(365), today),
-                settingsPreferences.weekStartDay,
-                settingsPreferences.shownFitnessBadgeIds,
-            ) { stateWithHabits, sessions, snapshots, weekStart, shownFitness ->
-                stateWithHabits.copy(
-                    fitnessEarnedIds = FitnessBadgeEvaluator.earnedIds(sessions, snapshots, weekStart, today),
-                    fitnessProgress = FitnessBadgeEvaluator.allProgress(sessions, snapshots, weekStart, today),
-                    shownFitnessBadgeIds = shownFitness,
-                )
-            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LifeUiState())
     }
 
     init {
         viewModelScope.launch { cycleRepo.syncFromHealthConnect() }
-        // 第一次观察到某徽章已获得就记录解锁日期（幂等, 不覆盖旧日期）。
-        viewModelScope.launch {
-            state.collect { s ->
-                val earned = s.earnedBadgeIds + s.fitnessEarnedIds
-                if (earned.isNotEmpty()) {
-                    settingsPreferences.recordBadgeUnlocks(earned, LocalDate.now().toString())
-                }
-            }
-        }
     }
 
     /** 把日期范围内每天都记录；只有用户勾选时才把第一天标记为周期起始日。 */
@@ -366,18 +310,6 @@ class LifeViewModel(
     fun renameHabit(habitId: String, name: String) {
         viewModelScope.launch {
             habitRepo.renameHabit(habitId, name)
-        }
-    }
-
-    fun markBadgeCelebrationShown(token: String) {
-        viewModelScope.launch {
-            settingsPreferences.markHabitBadgeTokensShown(setOf(token))
-        }
-    }
-
-    fun markFitnessBadgeCelebrationShown(badgeId: String) {
-        viewModelScope.launch {
-            settingsPreferences.markFitnessBadgesShown(setOf(badgeId))
         }
     }
 

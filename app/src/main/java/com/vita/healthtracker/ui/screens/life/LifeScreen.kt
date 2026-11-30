@@ -20,10 +20,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Delete
@@ -42,7 +42,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -78,8 +77,6 @@ import com.vita.healthtracker.domain.CyclePredictionDisplay
 import com.vita.healthtracker.domain.CycleRecordType
 import com.vita.healthtracker.domain.DayStatus
 import com.vita.healthtracker.domain.MoodCatalog
-import com.vita.healthtracker.domain.HabitBadge
-import com.vita.healthtracker.domain.HabitBadgeCatalog
 import com.vita.healthtracker.domain.PredictionConfidence
 import com.vita.healthtracker.ui.theme.VitaActive
 import com.vita.healthtracker.ui.theme.VitaGradients
@@ -112,30 +109,8 @@ fun LifeScreen(navController: NavController) {
     var cycleExpanded by rememberSaveable { mutableStateOf(false) }
     // 正在编辑的经期锚点 (取该段原起始日); 状态流刷新后按 ±2 天容差重新匹配, 段被删光时自动关闭。
     var editingPeriodAnchor by remember { mutableStateOf<LocalDate?>(null) }
-    var badgeCheckArmed by rememberSaveable { mutableStateOf(false) }
-    var pendingCelebrationToken by remember { mutableStateOf<String?>(null) }
-    var celebrationBadge by remember { mutableStateOf<HabitBadge?>(null) }
     val canLogCycle = cycleRecordType != CycleRecordType.SYMPTOMS || selectedCycleSymptoms.isNotEmpty()
     val datePickerState = androidx.compose.material3.rememberDateRangePickerState()
-
-    LaunchedEffect(state.earnedBadgeTokens, state.shownBadgeTokens, badgeCheckArmed) {
-        if (badgeCheckArmed && celebrationBadge == null) {
-            val newlyEarned = state.earnedBadgeTokens - state.shownBadgeTokens
-            val token = newlyEarned.lastOrNull()
-            if (token == null) {
-                badgeCheckArmed = false
-            } else {
-                pendingCelebrationToken = token
-                val badgeId = HabitBadgeCatalog.badgeIdFromToken(token)
-                celebrationBadge = HabitBadgeCatalog.badges.lastOrNull { it.id == badgeId }
-                if (celebrationBadge == null) {
-                    vm.markBadgeCelebrationShown(token)
-                    pendingCelebrationToken = null
-                    badgeCheckArmed = false
-                }
-            }
-        }
-    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -151,19 +126,8 @@ fun LifeScreen(navController: NavController) {
                 onOpenDetail = { navController.navigate("habit_detail") },
                 onAddHabit = { showHabitDialog = true },
                 onMark = { habitId, date, status, current ->
-                    badgeCheckArmed = true
                     vm.markHabit(habitId, date, status, current)
                 },
-            )
-        }
-
-        // 成就是习惯的奖励层, 收成一行入口, 不再占一整张卡。
-        item {
-            AchievementEntryRow(
-                earnedCount = state.earnedBadgeIds.size + state.fitnessEarnedIds.size,
-                totalCount = HabitBadgeCatalog.badges.size + HabitBadgeCatalog.fitnessBadges.size,
-                longestStreakDays = state.habitLongestStreakDays,
-                onClick = { navController.navigate("habit_badges") },
             )
         }
 
@@ -278,21 +242,6 @@ fun LifeScreen(navController: NavController) {
         )
     }
 
-    celebrationBadge?.let { badge ->
-        HabitBadgeCelebrationDialog(
-            badge = badge,
-            onDismiss = {
-                pendingCelebrationToken?.let { vm.markBadgeCelebrationShown(it) }
-                pendingCelebrationToken = null
-                badgeCheckArmed = false
-                celebrationBadge = null
-            },
-        )
-    }
-
-    // 实时弹出新获得的健身徽章（同步完成时也会触发）
-    FitnessBadgeCelebrationHost()
-
     if (showDatePicker) {
         androidx.compose.material3.DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
@@ -332,42 +281,6 @@ fun LifeScreen(navController: NavController) {
     }
 }
 
-/** 成就入口: 一行带数字的轻量入口, 点击进徽章页。 */
-@Composable
-private fun AchievementEntryRow(
-    earnedCount: Int,
-    totalCount: Int,
-    longestStreakDays: Int,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(VitaGradients.cardSurface)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            Icons.Outlined.EmojiEvents,
-            contentDescription = null,
-            tint = VitaActive,
-            modifier = Modifier.size(20.dp),
-        )
-        Text(
-            text = "成就 $earnedCount/$totalCount · 最长连续 $longestStreakDays 天",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f).padding(start = 10.dp),
-        )
-        Icon(
-            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-            contentDescription = "查看成就",
-            tint = VitaOnSurfaceMuted,
-        )
-    }
-}
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CycleSection(
@@ -674,7 +587,7 @@ private fun HabitTodaySection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(Icons.Outlined.EmojiEvents, contentDescription = null, tint = VitaActive)
+                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = VitaActive)
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             "今日待打卡",
@@ -701,7 +614,7 @@ private fun HabitTodaySection(
                     }
                     pendingHabits.isEmpty() -> {
                         Text(
-                            "今天的习惯都处理完了，点进来可以补打卡和查看徽章。",
+                            "今天的习惯都处理完了，点进来可以查看日历和补打卡。",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1668,7 +1581,7 @@ private fun MoodSummaryCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // 与成就系统卡片的徽章槽 (78dp) 等宽, 保证两张卡片文本列左缘对齐。
+            // 左侧留白槽位, 容纳今日情绪发光体。
             Box(modifier = Modifier.size(78.dp), contentAlignment = Alignment.Center) {
                 MoodGlyph(mood = todayMood, size = 52.dp, filled = todayMood != null)
             }

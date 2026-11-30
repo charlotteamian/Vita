@@ -85,7 +85,6 @@ import com.vita.healthtracker.ui.theme.VitaActive
 import com.vita.healthtracker.ui.theme.VitaError
 import com.vita.healthtracker.ui.theme.VitaGradients
 import com.vita.healthtracker.ui.theme.VitaHeart
-import com.vita.healthtracker.ui.screens.life.FitnessBadgeCelebrationHost
 import com.vita.healthtracker.ui.theme.VitaPrimary
 import com.vita.healthtracker.ui.theme.VitaTertiary
 import com.vita.healthtracker.ui.vitaViewModel
@@ -352,9 +351,6 @@ fun TodayScreen(navController: NavController) {
 
         SnackbarHost(snackbar) { data -> Snackbar(snackbarData = data) }
     }
-
-    // 同步/启动时如果刚出现新的健身徽章，这里实时弹庆祝。
-    FitnessBadgeCelebrationHost()
 }
 
 @Composable

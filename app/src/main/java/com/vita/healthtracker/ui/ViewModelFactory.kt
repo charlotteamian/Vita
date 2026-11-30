@@ -49,11 +49,9 @@ class VitaViewModelFactory(private val container: AppContainer) : ViewModelProvi
         modelClass.isAssignableFrom(LifeViewModel::class.java) ->
             LifeViewModel(
                 container.cycleRepository,
-                container.healthRepository,
                 container.habitRepository,
                 container.moodRepository,
                 container.weatherRepository,
-                container.settingsPreferences,
             ) as T
         modelClass.isAssignableFrom(com.vita.healthtracker.ui.screens.life.SleepDetailViewModel::class.java) ->
             com.vita.healthtracker.ui.screens.life.SleepDetailViewModel(container.healthRepository) as T

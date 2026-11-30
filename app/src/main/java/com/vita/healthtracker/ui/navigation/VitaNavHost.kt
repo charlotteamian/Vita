@@ -10,7 +10,6 @@ import com.vita.healthtracker.ui.screens.account.AccountAuthScreen
 import com.vita.healthtracker.ui.screens.exercise.ExerciseDetailScreen
 import com.vita.healthtracker.ui.screens.garmin.GarminDataDetailScreen
 import com.vita.healthtracker.ui.screens.life.LifeScreen
-import com.vita.healthtracker.ui.screens.life.HabitBadgeDetailScreen
 import com.vita.healthtracker.ui.screens.life.HabitDetailScreen
 import com.vita.healthtracker.ui.screens.life.MoodJournalScreen
 import com.vita.healthtracker.ui.screens.settings.SettingsScreen
@@ -68,10 +67,6 @@ fun VitaNavHost(
 
         composable("habit_detail") {
             HabitDetailScreen(onBack = { navController.popBackStack() })
-        }
-
-        composable("habit_badges") {
-            HabitBadgeDetailScreen(onBack = { navController.popBackStack() })
         }
 
         composable("mood_journal") {
