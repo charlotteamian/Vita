@@ -1,5 +1,6 @@
 package com.vita.healthtracker.ui.screens.stats
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +49,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,11 +58,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
+import com.vita.healthtracker.R
 import com.vita.healthtracker.data.local.entity.ExerciseSession
+import com.vita.healthtracker.data.prefs.UnitSystem
 import com.vita.healthtracker.domain.ExerciseClassifier
 import com.vita.healthtracker.domain.healthSourceLabel
 import com.vita.healthtracker.ui.components.RangeSelector
 import com.vita.healthtracker.ui.components.StatsRange
+import com.vita.healthtracker.ui.components.UnitFormatter
 import com.vita.healthtracker.ui.theme.VitaActive
 import com.vita.healthtracker.ui.theme.VitaGradients
 import com.vita.healthtracker.ui.theme.VitaHeart
@@ -68,6 +73,7 @@ import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
 import com.vita.healthtracker.ui.theme.VitaPrimary
 import com.vita.healthtracker.ui.theme.VitaTertiary
 import com.vita.healthtracker.ui.vitaViewModel
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -116,14 +122,14 @@ fun StatsScreen(navController: NavController) {
         RangeSelector(current = state.range, onSelect = vm::setRange)
 
         if (state.range == StatsRange.Day) {
-            // ─── 日统计: 今日汇总 + 下拉「昨日 / 过去三天 / 过去七天」(#4) ───
+            // ─── 日统计: 今日汇总 + 下拉「昨日 / 过去三天 / 过去七天」───
             DailySummaryCard(state)
             state.dayExtras.forEach { summary ->
-                RangeSummaryCard(summary)
+                RangeSummaryCard(summary, state.unitSystem)
             }
         } else if (state.range == StatsRange.All) {
             // ─── 全部: 整段历史累计总览卡片 (不画图) ───
-            state.allTimeSummary?.let { AllTimeSummaryCard(it) }
+            state.allTimeSummary?.let { AllTimeSummaryCard(it, state.unitSystem) }
         } else key(state.range, state.periodLabel) {
             // ─── 周/月/年统计: 图表 ───
             // 周期图表使用 Compose Canvas 自绘，避开 Vico beta 在稀疏数据和跨周期模型更新时的崩溃路径。
@@ -214,7 +220,7 @@ fun StatsScreen(navController: NavController) {
                 ExerciseCategoryCard(
                     type = type,
                     exercises = list,
-                    onExerciseClick = { ex -> navController.navigate("exercise/${ex.id}") }
+                    onExerciseClick = { ex -> navController.navigate("exercise/${Uri.encode(ex.id)}") }
                 )
             }
         }
@@ -314,13 +320,34 @@ private fun StatsCalendarCard(
 
         CalendarLegend(modifier = Modifier.padding(bottom = 8.dp))
 
-        val weekdays = listOf("一", "二", "三", "四", "五", "六", "日")
+        val weekdays = if (state.weekStartDay == DayOfWeek.SUNDAY) {
+            listOf(
+                stringResource(R.string.weekday_sun_short),
+                stringResource(R.string.weekday_mon_short),
+                stringResource(R.string.weekday_tue_short),
+                stringResource(R.string.weekday_wed_short),
+                stringResource(R.string.weekday_thu_short),
+                stringResource(R.string.weekday_fri_short),
+                stringResource(R.string.weekday_sat_short),
+            )
+        } else {
+            listOf(
+                stringResource(R.string.weekday_mon_short),
+                stringResource(R.string.weekday_tue_short),
+                stringResource(R.string.weekday_wed_short),
+                stringResource(R.string.weekday_thu_short),
+                stringResource(R.string.weekday_fri_short),
+                stringResource(R.string.weekday_sat_short),
+                stringResource(R.string.weekday_sun_short),
+            )
+        }
         Row(modifier = Modifier.fillMaxWidth()) {
             weekdays.forEach {
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -341,6 +368,7 @@ private fun StatsCalendarCard(
 
         SelectedDaySummary(
             detail = state.selectedDay,
+            unitSystem = state.unitSystem,
             onOpenGarminData = onOpenGarminData,
             modifier = Modifier.padding(top = 12.dp),
         )
@@ -504,6 +532,7 @@ private fun StatsCalendarDay.markerColors(): List<Color> = buildList {
 @Composable
 private fun SelectedDaySummary(
     detail: StatsDayDetail?,
+    unitSystem: UnitSystem,
     onOpenGarminData: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -538,7 +567,7 @@ private fun SelectedDaySummary(
         }
         val daily = detail.daily
         daily?.steps?.takeIf { it > 0 }?.let { DataLine("步数", "%,d 步".format(it), VitaPrimary) }
-        daily?.distanceMeters?.takeIf { it > 0.0 }?.let { DataLine("距离", "%.2f km".format(it / 1000.0), Color(0xFF74D7D3)) }
+        daily?.distanceMeters?.takeIf { it > 0.0 }?.let { DataLine("距离", UnitFormatter.formatDistance(it, unitSystem), Color(0xFF74D7D3)) }
         daily?.activeCalories?.takeIf { it > 0.0 }?.let { DataLine("活跃卡路里", "${it.toInt()} kcal", VitaActive) }
         daily?.totalCalories?.takeIf { it > 0.0 }?.let { DataLine("总消耗", "${it.toInt()} kcal", VitaActive) }
         daily?.activeMinutes?.takeIf { it > 0L }?.let { DataLine("活跃分钟", "$it min", VitaActive) }
@@ -555,7 +584,7 @@ private fun SelectedDaySummary(
         daily?.avgSpo2?.takeIf { it > 0 }?.let { DataLine("血氧", "$it%", VitaHeart) }
         daily?.avgRespiration?.takeIf { it > 0.0 }?.let { DataLine("呼吸率", "%.1f 次/分".format(it), VitaPrimary) }
         daily?.hrv?.takeIf { it > 0 }?.let { DataLine("HRV", "$it ms", VitaHeart) }
-        daily?.weightKg?.takeIf { it > 0.0 }?.let { DataLine("体重", "%.1f kg".format(it), VitaPrimary) }
+        daily?.weightKg?.takeIf { it > 0.0 }?.let { DataLine("体重", UnitFormatter.formatWeight(it, unitSystem), VitaPrimary) }
     }
 }
 
@@ -585,9 +614,9 @@ private fun DataLine(label: String, value: String, color: Color) {
 }
 
 @Composable
-private fun RangeSummaryCard(summary: StatsRangeSummary) {
+private fun RangeSummaryCard(summary: StatsRangeSummary, unitSystem: UnitSystem) {
     if (summary.label == "过去7天") {
-        PastSevenDaysCard(summary)
+        PastSevenDaysCard(summary, unitSystem)
         return
     }
     ChartCard(title = summary.label, accentColor = MaterialTheme.colorScheme.onSurface) {
@@ -595,7 +624,7 @@ private fun RangeSummaryCard(summary: StatsRangeSummary) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DataLine("步数", "%,d 步".format(daily.steps), VitaPrimary)
             daily.distanceMeters?.takeIf { it > 0.0 }?.let {
-                DataLine("距离", "%.2f km".format(it / 1000.0), Color(0xFF74D7D3))
+                DataLine("距离", UnitFormatter.formatDistance(it, unitSystem), Color(0xFF74D7D3))
             }
             daily.activeCalories?.takeIf { it > 0.0 }?.let {
                 DataLine("活跃卡路里", "${it.toInt()} kcal", VitaActive)
@@ -614,13 +643,13 @@ private fun RangeSummaryCard(summary: StatsRangeSummary) {
 }
 
 @Composable
-private fun PastSevenDaysCard(summary: StatsRangeSummary) {
+private fun PastSevenDaysCard(summary: StatsRangeSummary, unitSystem: UnitSystem) {
     ChartCard(title = "过去7天", accentColor = MaterialTheme.colorScheme.onSurface) {
         Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
             summary.exerciseBreakdowns.forEach { breakdown ->
                 val name = pastSevenExerciseLabel(breakdown.category)
                 val value = if (breakdown.distanceMeters > 0.0) {
-                    "%.1f 公里".format(breakdown.distanceMeters / 1000.0)
+                    UnitFormatter.formatDistance(breakdown.distanceMeters, unitSystem, decimals = 1)
                 } else {
                     formatHm(breakdown.minutes)
                 }
@@ -700,7 +729,7 @@ private fun pastSevenExerciseLabel(category: String): String = when (ExerciseCla
 
 /** 「全部」视图: 整段历史累计总览卡片。 */
 @Composable
-private fun AllTimeSummaryCard(summary: AllTimeSummary) {
+private fun AllTimeSummaryCard(summary: AllTimeSummary, unitSystem: UnitSystem) {
     ChartCard(title = "全部历史", accentColor = VitaPrimary) {
         if (!summary.hasAnyData) {
             Text(
@@ -739,8 +768,8 @@ private fun AllTimeSummaryCard(summary: AllTimeSummary) {
                     )
                     HeroStat(
                         modifier = Modifier.weight(1f),
-                        value = "%,.0f".format(summary.totalDistanceMeters / 1000.0),
-                        unit = "km",
+                        value = UnitFormatter.formatDistanceCompact(summary.totalDistanceMeters, unitSystem),
+                        unit = UnitFormatter.distanceUnit(unitSystem),
                         label = "累计距离",
                         accent = Color(0xFF74D7D3),
                     )
@@ -764,7 +793,7 @@ private fun AllTimeSummaryCard(summary: AllTimeSummary) {
                 }
                 summary.exerciseCount.takeIf { it > 0 }?.let {
                     val distPart = if (summary.exerciseDistanceMeters > 0.0) {
-                        " · %.1f km".format(summary.exerciseDistanceMeters / 1000.0)
+                        " · ${UnitFormatter.formatDistance(summary.exerciseDistanceMeters, unitSystem, decimals = 1)}"
                     } else ""
                     DataLine("运动", "$it 次 / ${summary.exerciseMinutes} min$distPart", VitaPrimary)
                 }
@@ -969,7 +998,11 @@ private fun SleepYearOverview(summaries: List<StatsSleepSummary>) {
 @Composable
 private fun DailySummaryCard(state: StatsUiState) {
     val daily = state.daily.firstOrNull()
-    val sleep = state.sleeps.maxByOrNull { it.startEpochMs }
+    val sleep = state.sleeps
+        .filter { it.totalMinutes > 0 }
+        .maxByOrNull { it.totalMinutes }
+    val unitSystem = state.unitSystem
+    val noDataText = stringResource(R.string.stats_no_data)
 
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -1019,7 +1052,7 @@ private fun DailySummaryCard(state: StatsUiState) {
                         val dist = daily.distanceMeters ?: 0.0
                         if (dist > 0) {
                             Text(
-                                text = "%.1f km".format(dist / 1000),
+                                text = UnitFormatter.formatDistance(dist, unitSystem, decimals = 1),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -1036,7 +1069,7 @@ private fun DailySummaryCard(state: StatsUiState) {
                 }
             }
 
-            // 睡眠
+            // 睡眠 (B-M4: 仅当存在 >0 分钟有效睡眠时显示时长，否则显示「无数据」而非 "0h 0m")
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Outlined.Bedtime,
@@ -1047,7 +1080,7 @@ private fun DailySummaryCard(state: StatsUiState) {
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
                     Text("睡眠", style = MaterialTheme.typography.bodyMedium, color = VitaTertiary)
-                    if (sleep != null) {
+                    if (sleep != null && sleep.totalMinutes > 0) {
                         Text(
                             text = "${sleep.totalMinutes / 60}h ${sleep.totalMinutes % 60}m",
                             style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
@@ -1055,14 +1088,14 @@ private fun DailySummaryCard(state: StatsUiState) {
                         )
                     } else {
                         Text(
-                            text = "无数据",
+                            text = noDataText,
                             style = MaterialTheme.typography.headlineSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
                 Spacer(modifier = Modifier.weight(1f))
-                if (sleep != null) {
+                if (sleep != null && sleep.totalMinutes > 0) {
                     Column(horizontalAlignment = Alignment.End) {
                         Text("深睡 ${sleep.deepMinutes}m", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("浅睡 ${sleep.lightMinutes}m", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -1084,7 +1117,7 @@ private fun DailySummaryCard(state: StatsUiState) {
                     Text("平均心率", style = MaterialTheme.typography.bodyMedium, color = VitaHeart)
                     val hr = daily?.avgHeartRate
                     Text(
-                        text = if (hr != null && hr > 0) "$hr bpm" else "无数据",
+                        text = if (hr != null && hr > 0) "$hr bpm" else noDataText,
                         style = if (hr != null && hr > 0) MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold)
                         else MaterialTheme.typography.headlineSmall,
                         color = if (hr != null && hr > 0) MaterialTheme.colorScheme.onSurface

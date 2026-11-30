@@ -42,6 +42,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -52,11 +54,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.compose.foundation.clickable
@@ -66,6 +72,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import com.vita.healthtracker.R
+import com.vita.healthtracker.VitaApplication
 import com.vita.healthtracker.data.local.entity.CycleEntry
 import com.vita.healthtracker.data.local.entity.HabitCheckIn
 import com.vita.healthtracker.data.local.entity.HabitDefinition
@@ -97,6 +104,22 @@ import java.time.temporal.ChronoUnit
 fun LifeScreen(navController: NavController) {
     val vm = vitaViewModel<LifeViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
+    val appContext = LocalContext.current.applicationContext as VitaApplication
+    val cycleTrackingEnabled by appContext.container.settingsPreferences.cycleTrackingEnabled
+        .collectAsStateWithLifecycle(initialValue = true)
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // B-H10: 页面恢复前台时刷新 today，跨午夜自动更新统计与打卡日期。
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                vm.refreshToday()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     var flow by rememberSaveable { mutableIntStateOf(2) }
     var markStart by rememberSaveable { mutableStateOf(false) }
     var cycleRecordType by rememberSaveable { mutableStateOf(CycleRecordType.PERIOD) }
@@ -107,20 +130,34 @@ fun LifeScreen(navController: NavController) {
     var newHabitName by rememberSaveable { mutableStateOf("") }
     var expandedPeriods by rememberSaveable { mutableStateOf(false) }
     var cycleExpanded by rememberSaveable { mutableStateOf(false) }
-    // 正在编辑的经期锚点 (取该段原起始日); 状态流刷新后按 ±2 天容差重新匹配, 段被删光时自动关闭。
+    // B-M7: 跟踪正在编辑的经期锚点；跟随编辑中的最新起始日更新，且仅在 LaunchedEffect 中安全关闭。
     var editingPeriodAnchor by remember { mutableStateOf<LocalDate?>(null) }
     val canLogCycle = cycleRecordType != CycleRecordType.SYMPTOMS || selectedCycleSymptoms.isNotEmpty()
     val datePickerState = androidx.compose.material3.rememberDateRangePickerState()
+
+    val editingPeriod = remember(editingPeriodAnchor, state.cyclePeriods) {
+        val anchor = editingPeriodAnchor ?: return@remember null
+        state.cyclePeriods.firstOrNull { p ->
+            !anchor.isBefore(p.startDate.minusDays(2)) && !anchor.isAfter(p.endDate.plusDays(2))
+        }
+    }
+    LaunchedEffect(editingPeriod?.startDate) {
+        editingPeriod?.let { editingPeriodAnchor = it.startDate }
+    }
+    LaunchedEffect(editingPeriodAnchor, editingPeriod, cycleTrackingEnabled) {
+        if (!cycleTrackingEnabled || (editingPeriodAnchor != null && editingPeriod == null)) {
+            editingPeriodAnchor = null
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        // 记录页只放需要动手记的东西, 按每天会做的动作排序: 打卡 → 情绪 → 生理期。
-        // (生活概览与睡眠数据已移除——概览与今日页重复, 睡眠明细归数据页。)
         item {
             HabitTodaySection(
+                today = state.today,
                 habits = state.habits,
                 checkIns = state.habitCheckIns,
                 onOpenDetail = { navController.navigate("habit_detail") },
@@ -133,76 +170,84 @@ fun LifeScreen(navController: NavController) {
 
         item {
             MoodSummaryCard(
+                today = state.today,
                 moodDaily = state.moodDaily,
                 onClick = { navController.navigate("mood_journal") },
             )
         }
 
-        item {
-            CycleSection(
-                state = state,
-                expanded = cycleExpanded,
-                onExpandedChange = { cycleExpanded = it },
-                flow = flow,
-                onFlowChange = { flow = it },
-                recordType = cycleRecordType,
-                onRecordTypeChange = { cycleRecordType = it },
-                markStart = markStart,
-                onMarkStartChange = { markStart = it },
-                selectedSymptoms = selectedCycleSymptoms,
-                symptomOptions = state.symptomOptions,
-                customSymptom = customCycleSymptom,
-                onCustomSymptomChange = { customCycleSymptom = it },
-                onToggleSymptom = { symptom ->
-                    selectedCycleSymptoms = if (symptom in selectedCycleSymptoms) {
-                        selectedCycleSymptoms - symptom
-                    } else {
-                        selectedCycleSymptoms + symptom
-                    }
-                },
-                onAddCustomSymptom = {
-                    val symptom = customCycleSymptom.trim()
-                    if (symptom.isNotBlank() && symptom !in selectedCycleSymptoms) {
-                        selectedCycleSymptoms = selectedCycleSymptoms + symptom
-                    }
-                    customCycleSymptom = ""
-                },
-                expandedPeriods = expandedPeriods,
-                onExpandedPeriodsChange = { expandedPeriods = it },
-                onOpenDatePicker = { showDatePicker = true },
-                onLogToday = {
-                    vm.logCycleRange(
-                        startDate = LocalDate.now(),
-                        endDate = LocalDate.now(),
-                        flow = flow,
-                        isStart = markStart,
-                        recordType = cycleRecordType,
-                        symptoms = selectedCycleSymptoms.toSet(),
-                    )
-                },
-                onDeletePeriod = { period -> vm.deleteCyclePeriod(period) },
-                onDeleteCycle = { date -> vm.deleteCycle(date) },
-                onEditPeriod = { period -> editingPeriodAnchor = period.startDate },
-            )
+        // P-3.7: 仅当设置中开启生理周期追踪时展示 CycleSection。
+        if (cycleTrackingEnabled) {
+            item {
+                CycleSection(
+                    state = state,
+                    expanded = cycleExpanded,
+                    onExpandedChange = { cycleExpanded = it },
+                    flow = flow,
+                    onFlowChange = { flow = it },
+                    recordType = cycleRecordType,
+                    onRecordTypeChange = { cycleRecordType = it },
+                    markStart = markStart,
+                    onMarkStartChange = { markStart = it },
+                    selectedSymptoms = selectedCycleSymptoms,
+                    symptomOptions = state.symptomOptions,
+                    customSymptom = customCycleSymptom,
+                    onCustomSymptomChange = { customCycleSymptom = it },
+                    onToggleSymptom = { symptom ->
+                        selectedCycleSymptoms = if (symptom in selectedCycleSymptoms) {
+                            selectedCycleSymptoms - symptom
+                        } else {
+                            selectedCycleSymptoms + symptom
+                        }
+                    },
+                    onAddCustomSymptom = {
+                        val symptom = customCycleSymptom.trim()
+                        if (symptom.isNotBlank() && symptom !in selectedCycleSymptoms) {
+                            selectedCycleSymptoms = selectedCycleSymptoms + symptom
+                        }
+                        customCycleSymptom = ""
+                    },
+                    expandedPeriods = expandedPeriods,
+                    onExpandedPeriodsChange = { expandedPeriods = it },
+                    onOpenDatePicker = { showDatePicker = true },
+                    onLogToday = {
+                        vm.logCycleRange(
+                            startDate = state.today,
+                            endDate = state.today,
+                            flow = flow,
+                            isStart = markStart,
+                            recordType = cycleRecordType,
+                            symptoms = selectedCycleSymptoms.toSet(),
+                        )
+                    },
+                    onDeletePeriod = { period -> vm.deleteCyclePeriod(period) },
+                    onDeleteCycle = { date -> vm.deleteCycle(date) },
+                    onEditPeriod = { period -> editingPeriodAnchor = period.startDate },
+                )
+            }
         }
     }
 
-    editingPeriodAnchor?.let { anchor ->
-        val editingPeriod = state.cyclePeriods.firstOrNull { p ->
-            !anchor.isBefore(p.startDate.minusDays(2)) && !anchor.isAfter(p.endDate.plusDays(2))
-        }
-        if (editingPeriod == null) {
-            editingPeriodAnchor = null
-        } else {
-            PeriodEditorSheet(
-                period = editingPeriod,
-                symptomOptions = state.symptomOptions,
-                onSetFlow = vm::setDayFlow,
-                onSetSymptoms = vm::setDaySymptoms,
-                onSetStart = { date -> vm.setPeriodStartDay(editingPeriod, date) },
-                onDismiss = { editingPeriodAnchor = null },
-            )
-        }
+    if (cycleTrackingEnabled && editingPeriod != null) {
+        PeriodEditorSheet(
+            today = state.today,
+            period = editingPeriod,
+            symptomOptions = state.symptomOptions,
+            onSetFlow = { day, level ->
+                if (level > 0 && day.isBefore(editingPeriod.startDate)) {
+                    editingPeriodAnchor = day
+                } else if (level <= 0 && day == editingPeriod.startDate && editingPeriod.days > 1) {
+                    editingPeriodAnchor = day.plusDays(1)
+                }
+                vm.setDayFlow(day, level)
+            },
+            onSetSymptoms = vm::setDaySymptoms,
+            onSetStart = { date ->
+                editingPeriodAnchor = date
+                vm.setPeriodStartDay(editingPeriod, date)
+            },
+            onDismiss = { editingPeriodAnchor = null },
+        )
     }
 
     if (showHabitDialog) {
@@ -242,7 +287,7 @@ fun LifeScreen(navController: NavController) {
         )
     }
 
-    if (showDatePicker) {
+    if (cycleTrackingEnabled && showDatePicker) {
         androidx.compose.material3.DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
@@ -541,13 +586,13 @@ private sealed interface CycleTimelineItem {
 
 @Composable
 private fun HabitTodaySection(
+    today: LocalDate,
     habits: List<HabitDefinition>,
     checkIns: List<HabitCheckIn>,
     onOpenDetail: () -> Unit,
     onAddHabit: () -> Unit,
     onMark: (String, LocalDate, Int, Int?) -> Unit,
 ) {
-    val today = LocalDate.now()
     val statusMap = remember(checkIns) { checkIns.associateBy { it.habitId to it.date } }
     val pendingHabits = habits.filter { habit -> statusMap[habit.id to today.toString()] == null }
     val doneCount = habits.count { habit ->
@@ -1184,6 +1229,7 @@ private fun flowLabel(flow: Int): String = when (flow) {
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun PeriodEditorSheet(
+    today: LocalDate,
     period: CyclePeriod,
     symptomOptions: List<String>,
     onSetFlow: (LocalDate, Int) -> Unit,
@@ -1192,10 +1238,9 @@ private fun PeriodEditorSheet(
     onDismiss: () -> Unit,
 ) {
     val fmt = remember { DateTimeFormatter.ofPattern("M月d日") }
-    val today = LocalDate.now()
     val entriesByDate = period.entries.associateBy { it.date }
     // 前后各留一天空位, 方便把经期往前/往后扩一天; 不能编辑未来。
-    val days = remember(period.startDate, period.endDate) {
+    val days = remember(period.startDate, period.endDate, today) {
         buildList {
             var day = period.startDate.minusDays(1)
             val end = minOf(period.endDate.plusDays(1), today)
@@ -1210,7 +1255,7 @@ private fun PeriodEditorSheet(
 
     androidx.compose.material3.ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color(0xFF0E1320),
+        containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
@@ -1227,7 +1272,7 @@ private fun PeriodEditorSheet(
             Text(
                 text = "逐天点选经量（选「无」即删除该天）；点「症状」编辑当天症状；「起」标记预测用的起始日。",
                 style = MaterialTheme.typography.bodySmall,
-                color = VitaOnSurfaceMuted,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 6.dp),
             )
             days.forEach { day ->
@@ -1242,7 +1287,8 @@ private fun PeriodEditorSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
-                            if (entry != null) VitaSecondary.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.03f),
+                            if (entry != null) VitaSecondary.copy(alpha = 0.08f)
+                            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f),
                             RoundedCornerShape(12.dp),
                         )
                         .padding(horizontal = 12.dp, vertical = 8.dp),
@@ -1353,7 +1399,7 @@ private fun FlowLevelSelector(
                     .size(34.dp)
                     .clip(CircleShape)
                     .background(
-                        if (selected) VitaSecondary else Color.White.copy(alpha = 0.07f),
+                        if (selected) VitaSecondary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                     )
                     .clickable { onSelect(level) },
                 contentAlignment = Alignment.Center,
@@ -1361,7 +1407,7 @@ private fun FlowLevelSelector(
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (selected) Color(0xFF06080F) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (selected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -1406,8 +1452,16 @@ private fun BayesianPredictionCard(state: LifeUiState, modifier: Modifier = Modi
                         .clip(CircleShape)
                         .background(statusColor)
                 )
+                val statusLabel = when (todayStatus) {
+                    DayStatus.MENSTRUAL -> stringResource(R.string.cycle_status_menstrual)
+                    DayStatus.PREDICTED_PERIOD -> stringResource(R.string.cycle_status_predicted)
+                    DayStatus.OVULATION -> stringResource(R.string.cycle_status_ovulation)
+                    DayStatus.FERTILE -> stringResource(R.string.cycle_status_fertile)
+                    DayStatus.SAFE -> stringResource(R.string.cycle_status_low_fertility)
+                    DayStatus.UNKNOWN -> stringResource(R.string.cycle_status_unknown)
+                }
                 Text(
-                    text = "今日: ${todayStatus.emoji} ${todayStatus.labelCn}",
+                    text = "今日: ${todayStatus.emoji} $statusLabel",
                     style = MaterialTheme.typography.labelLarge,
                     color = statusColor,
                 )
@@ -1543,12 +1597,27 @@ private fun BayesianPredictionCard(state: LifeUiState, modifier: Modifier = Modi
                     modifier = Modifier.padding(top = 12.dp),
                 )
                 Text(
-                    text = "记录越完整，预计日期会越贴近你的实际节奏。这里只作为生活提醒，不用于避孕或医疗判断。",
+                    text = "记录越完整，预计日期会越贴近你的实际节奏。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
+
+            // P-4.4: 无论预测是否激活，常驻展示非医疗/非避孕免责声明。
+            Text(
+                text = stringResource(R.string.cycle_non_medical_disclaimer),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .background(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
+                        shape = RoundedCornerShape(10.dp),
+                    )
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+            )
         }
     }
 }
@@ -1559,10 +1628,10 @@ private fun BayesianPredictionCard(state: LifeUiState, modifier: Modifier = Modi
  */
 @Composable
 private fun MoodSummaryCard(
+    today: LocalDate,
     moodDaily: Map<String, MoodDaily>,
     onClick: () -> Unit,
 ) {
-    val today = remember { LocalDate.now() }
     val week = remember(today) { (6 downTo 0).map { today.minusDays(it.toLong()) } }
     val todayDaily = moodDaily[today.toString()]
     val todayMood = MoodCatalog.byId(todayDaily?.dominantMoodId)

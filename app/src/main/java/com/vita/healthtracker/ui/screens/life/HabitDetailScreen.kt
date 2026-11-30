@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Add
@@ -37,6 +39,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,16 +52,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vita.healthtracker.R
+import com.vita.healthtracker.VitaApplication
 import com.vita.healthtracker.data.local.entity.HabitCheckIn
 import com.vita.healthtracker.data.local.entity.HabitDefinition
 import com.vita.healthtracker.ui.theme.VitaGradients
 import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
 import com.vita.healthtracker.ui.theme.VitaPrimary
 import com.vita.healthtracker.ui.vitaViewModel
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -68,6 +79,18 @@ import java.time.temporal.ChronoUnit
 fun HabitDetailScreen(onBack: () -> Unit) {
     val vm = vitaViewModel<LifeViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
+    val appContext = LocalContext.current.applicationContext as VitaApplication
+    val weekStartDay by appContext.container.settingsPreferences.weekStartDay
+        .collectAsStateWithLifecycle(initialValue = DayOfWeek.MONDAY)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) vm.refreshToday()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     var rangeDays by rememberSaveable { mutableIntStateOf(7) }
     var selectedDateText by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var showHabitDialog by rememberSaveable { mutableStateOf(false) }
@@ -76,12 +99,13 @@ fun HabitDetailScreen(onBack: () -> Unit) {
     var pendingDeleteHabit by remember { mutableStateOf<HabitDefinition?>(null) }
     var pendingRenameHabit by remember { mutableStateOf<HabitDefinition?>(null) }
     var renamedHabitName by rememberSaveable { mutableStateOf("") }
-    val today = LocalDate.now()
-    val selectedDate = remember(selectedDateText) {
-        runCatching { LocalDate.parse(selectedDateText) }.getOrDefault(today)
+    val today = state.today
+    val selectedDate = remember(selectedDateText, today) {
+        val parsed = runCatching { LocalDate.parse(selectedDateText) }.getOrDefault(today)
+        if (parsed.isAfter(today)) today else parsed
     }
     val dates = remember(rangeDays, today) { (rangeDays - 1 downTo 0).map { today.minusDays(it.toLong()) } }
-    val calendarDates = remember(dates) { buildHabitCalendarDates(dates) }
+    val calendarDates = remember(dates, weekStartDay) { buildHabitCalendarDates(dates, weekStartDay) }
     val statusMap = remember(state.habitCheckIns) { state.habitCheckIns.associateBy { it.habitId to it.date } }
 
     LaunchedEffect(rangeDays) {
@@ -144,10 +168,16 @@ fun HabitDetailScreen(onBack: () -> Unit) {
                     HabitCalendarGrid(
                         calendarDates = calendarDates,
                         activeDates = dates.toSet(),
+                        today = today,
+                        weekStartDay = weekStartDay,
                         selectedDate = selectedDate,
                         habits = state.habits,
                         statusMap = statusMap,
-                        onSelect = { date -> selectedDateText = date.toString() },
+                        onSelect = { date ->
+                            if (!date.isAfter(today)) {
+                                selectedDateText = date.toString()
+                            }
+                        },
                     )
                 }
                 item {
@@ -289,12 +319,35 @@ private fun HabitProgressHeader(currentStreak: Int, longestStreak: Int) {
 private fun HabitCalendarGrid(
     calendarDates: List<LocalDate>,
     activeDates: Set<LocalDate>,
+    today: LocalDate,
+    weekStartDay: DayOfWeek,
     selectedDate: LocalDate,
     habits: List<HabitDefinition>,
     statusMap: Map<Pair<String, String>, HabitCheckIn>,
     onSelect: (LocalDate) -> Unit,
 ) {
     val weeks = remember(calendarDates) { calendarDates.chunked(7) }
+    val weekdayHeaders = if (weekStartDay == DayOfWeek.SUNDAY) {
+        listOf(
+            stringResource(R.string.weekday_sun_short),
+            stringResource(R.string.weekday_mon_short),
+            stringResource(R.string.weekday_tue_short),
+            stringResource(R.string.weekday_wed_short),
+            stringResource(R.string.weekday_thu_short),
+            stringResource(R.string.weekday_fri_short),
+            stringResource(R.string.weekday_sat_short),
+        )
+    } else {
+        listOf(
+            stringResource(R.string.weekday_mon_short),
+            stringResource(R.string.weekday_tue_short),
+            stringResource(R.string.weekday_wed_short),
+            stringResource(R.string.weekday_thu_short),
+            stringResource(R.string.weekday_fri_short),
+            stringResource(R.string.weekday_sat_short),
+            stringResource(R.string.weekday_sun_short),
+        )
+    }
     Card(colors = CardDefaults.cardColors(containerColor = Color.Transparent), shape = MaterialTheme.shapes.medium) {
         Column(
             modifier = Modifier
@@ -304,7 +357,7 @@ private fun HabitCalendarGrid(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                listOf("一", "二", "三", "四", "五", "六", "日").forEach { label ->
+                weekdayHeaders.forEach { label ->
                     Text(
                         label,
                         style = MaterialTheme.typography.bodySmall,
@@ -330,6 +383,7 @@ private fun HabitCalendarGrid(
                         HabitCalendarDateCell(
                             date = date,
                             isActive = date in activeDates,
+                            isFuture = date.isAfter(today),
                             isSelected = date == selectedDate,
                             habits = habits,
                             statusMap = statusMap,
@@ -347,6 +401,7 @@ private fun HabitCalendarGrid(
 private fun HabitCalendarDateCell(
     date: LocalDate,
     isActive: Boolean,
+    isFuture: Boolean,
     isSelected: Boolean,
     habits: List<HabitDefinition>,
     statusMap: Map<Pair<String, String>, HabitCheckIn>,
@@ -354,11 +409,13 @@ private fun HabitCalendarDateCell(
     modifier: Modifier = Modifier,
 ) {
     val background = when {
+        isFuture -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.04f)
         isSelected -> VitaPrimary.copy(alpha = 0.22f)
         isActive -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.24f)
         else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.08f)
     }
     val dayColor = when {
+        isFuture -> VitaOnSurfaceMuted.copy(alpha = 0.25f)
         isSelected -> MaterialTheme.colorScheme.onSurface
         isActive -> MaterialTheme.colorScheme.onSurfaceVariant
         else -> VitaOnSurfaceMuted.copy(alpha = 0.38f)
@@ -368,7 +425,7 @@ private fun HabitCalendarDateCell(
             .height(56.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(background)
-            .clickable(onClick = onClick)
+            .clickable(enabled = !isFuture, onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
@@ -592,7 +649,11 @@ private fun HabitManageDialog(
         onDismissRequest = onDismiss,
         title = { Text("管理习惯") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // B-M8: 添加 verticalScroll，习惯数量多时不溢出弹窗。
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 if (habits.isEmpty()) {
                     Text(
                         "还没有习惯。",
@@ -637,12 +698,18 @@ private fun HabitManageDialog(
     )
 }
 
-private fun buildHabitCalendarDates(activeDates: List<LocalDate>): List<LocalDate> {
+/** B-L4: 按 weekStartDay 偏好对齐日历网格起止日（周一或周日为第一列）。 */
+private fun buildHabitCalendarDates(
+    activeDates: List<LocalDate>,
+    weekStart: DayOfWeek = DayOfWeek.MONDAY,
+): List<LocalDate> {
     if (activeDates.isEmpty()) return emptyList()
     val start = activeDates.minOrNull() ?: return emptyList()
     val end = activeDates.maxOrNull() ?: start
-    val gridStart = start.minusDays((start.dayOfWeek.value - 1).toLong())
-    val gridEnd = end.plusDays((7 - end.dayOfWeek.value).toLong())
+    val startOffset = (start.dayOfWeek.value - weekStart.value + 7) % 7
+    val endOffset = (end.dayOfWeek.value - weekStart.value + 7) % 7
+    val gridStart = start.minusDays(startOffset.toLong())
+    val gridEnd = end.plusDays((6 - endOffset).toLong())
     val days = ChronoUnit.DAYS.between(gridStart, gridEnd).toInt()
     return (0..days).map { gridStart.plusDays(it.toLong()) }
 }

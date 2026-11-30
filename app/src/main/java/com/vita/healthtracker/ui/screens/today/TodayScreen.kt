@@ -1,11 +1,13 @@
 package com.vita.healthtracker.ui.screens.today
 
+import android.net.Uri
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,10 +16,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -64,7 +64,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,10 +76,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.vita.healthtracker.data.local.entity.ExerciseSession
+import com.vita.healthtracker.data.prefs.UnitSystem
 import com.vita.healthtracker.data.sync.SyncScope
 import com.vita.healthtracker.domain.ExerciseClassifier
 import com.vita.healthtracker.domain.HomeMetric
+import com.vita.healthtracker.ui.components.AiConsentDialog
 import com.vita.healthtracker.ui.components.MetricCard
+import com.vita.healthtracker.ui.components.UnitFormatter
 import com.vita.healthtracker.ui.theme.VitaActive
 import com.vita.healthtracker.ui.theme.VitaError
 import com.vita.healthtracker.ui.theme.VitaGradients
@@ -92,6 +94,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /** 首页一张指标卡的数据 (含它对应的 HomeMetric, 用于按偏好过滤)。 */
 private data class HomeCard(
@@ -111,6 +114,7 @@ fun TodayScreen(navController: NavController) {
     val aiTodayInsight by vm.aiTodayInsight.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var showExercisePicker by remember { mutableStateOf(false) }
+    var showAiConsentDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.syncMessage) {
         state.syncMessage?.let {
@@ -120,7 +124,7 @@ fun TodayScreen(navController: NavController) {
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // ─── 头部: 日期 + 同步状态 (#8 重排) ───
+        // ─── 头部: 日期 + 同步状态 ───
         Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             Box(
                 modifier = Modifier.fillMaxWidth(),
@@ -145,14 +149,12 @@ fun TodayScreen(navController: NavController) {
                     ) {
                         Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "后一天")
                     }
-                    // 设置不再占底部 tab, 从这里进。
-                    IconButton(onClick = { navController.navigate("settings") }) {
+                    IconButton(onClick = { navController.navigate("settings") { launchSingleTop = true } }) {
                         Icon(Icons.Outlined.Settings, contentDescription = "设置")
                     }
                 }
             }
 
-            // 回到今日 (#6): 仅当不在今天时显示
             if (!state.isToday) {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     AssistChip(
@@ -166,7 +168,6 @@ fun TodayScreen(navController: NavController) {
                 }
             }
 
-            // 同步状态行: 右侧只保留下拉图标, 避免小屏把日期/上次同步挤没。
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -215,10 +216,17 @@ fun TodayScreen(navController: NavController) {
 
         // ─── 指标卡片 (按 HomeMetric 声明顺序, 再按设置勾选过滤) ───
         val daily = state.daily
+        val unitSystem = state.unitSystem
         val bodyBatteryValue = state.bodyBatterySamples.lastOrNull()?.level ?: daily?.bodyBatteryHigh
         val allCards = listOf(
             HomeCard(HomeMetric.STEPS, daily?.steps?.toString() ?: "—", "步", Icons.AutoMirrored.Outlined.DirectionsRun, VitaPrimary),
-            HomeCard(HomeMetric.DISTANCE, daily?.distanceMeters?.let { String.format("%.2f", it / 1000) } ?: "—", "km", Icons.Outlined.Straighten, VitaPrimary),
+            HomeCard(
+                HomeMetric.DISTANCE,
+                daily?.distanceMeters?.let { UnitFormatter.formatDistanceValue(it, unitSystem) } ?: "—",
+                UnitFormatter.distanceUnit(unitSystem),
+                Icons.Outlined.Straighten,
+                VitaPrimary,
+            ),
             HomeCard(HomeMetric.ACTIVE_CALORIES, daily?.activeCalories?.toInt()?.toString() ?: "—", "kcal", Icons.Outlined.LocalFireDepartment, VitaActive),
             HomeCard(HomeMetric.TOTAL_CALORIES, daily?.totalCalories?.toInt()?.toString() ?: "—", "kcal", Icons.Outlined.LocalFireDepartment, VitaActive),
             HomeCard(HomeMetric.ACTIVE_MINUTES, daily?.activeMinutes?.toString() ?: "—", "min", Icons.AutoMirrored.Outlined.DirectionsRun, VitaActive),
@@ -233,12 +241,21 @@ fun TodayScreen(navController: NavController) {
                 null,
                 Icons.Outlined.BatteryChargingFull,
                 VitaTertiary,
-                onClick = { navController.navigate("body_battery") },
+                onClick = {
+                    navController.navigate("body_battery?date=${state.date}") {
+                        launchSingleTop = true
+                    }
+                },
             ),
             HomeCard(HomeMetric.SPO2, daily?.avgSpo2?.toString() ?: "—", "%", Icons.Outlined.Bloodtype, VitaHeart),
-            HomeCard(HomeMetric.RESPIRATION, daily?.avgRespiration?.let { String.format("%.1f", it) } ?: "—", "次/分", Icons.Outlined.Air, VitaPrimary),
-            HomeCard(HomeMetric.WEIGHT, daily?.weightKg?.let { String.format("%.1f", it) } ?: "—", "kg", Icons.Outlined.MonitorWeight, VitaPrimary),
-            // 睡眠卡可点进当晚详情 (整晚深浅分期图)。
+            HomeCard(HomeMetric.RESPIRATION, daily?.avgRespiration?.let { String.format(Locale.US, "%.1f", it) } ?: "—", "次/分", Icons.Outlined.Air, VitaPrimary),
+            HomeCard(
+                HomeMetric.WEIGHT,
+                daily?.weightKg?.let { UnitFormatter.formatWeightValue(it, unitSystem) } ?: "—",
+                UnitFormatter.weightUnit(unitSystem),
+                Icons.Outlined.MonitorWeight,
+                VitaPrimary,
+            ),
             HomeCard(
                 HomeMetric.SLEEP,
                 state.lastSleep?.totalMinutes?.let { "${it / 60}h ${it % 60}m" } ?: "—",
@@ -264,7 +281,7 @@ fun TodayScreen(navController: NavController) {
                 onClick = if (state.exercises.isNotEmpty()) {
                     {
                         if (state.exercises.size == 1) {
-                            navController.navigate("exercise/${state.exercises.first().id}")
+                            navController.navigate("exercise/${Uri.encode(state.exercises.first().id)}")
                         } else {
                             showExercisePicker = true
                         }
@@ -281,9 +298,8 @@ fun TodayScreen(navController: NavController) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.weight(1f),
         ) {
-            // ─── 当日简报: 分数环/维度条常驻; 叙述性洞察在今天已有 AI 解读时让位给 AI 卡 ───
             val aiFreshToday = state.isToday && aiTodayInsight
-                ?.let { aiInsightDate(it) == java.time.LocalDate.now() } == true
+                ?.let { aiInsightDate(it) == LocalDate.now() } == true
             state.readiness?.let { readiness ->
                 state.dailyBrief?.let { brief ->
                     item(key = "status_score") {
@@ -291,13 +307,25 @@ fun TodayScreen(navController: NavController) {
                     }
                 }
             }
-            // ─── AI 今日解读: 结合昨晚睡眠 + 近 3-7 天短期趋势 (只在看「今天」时显示) ───
             if (state.isToday) {
                 item(key = "ai_today") {
                     AiTodayCard(
                         insight = aiTodayInsight,
                         status = aiTodayStatus,
-                        onAnalyze = vm::requestAiToday,
+                        isAiConfigured = state.isAiConfigured,
+                        onAnalyze = {
+                            if (state.aiConsentAccepted) {
+                                vm.requestAiToday()
+                            } else {
+                                showAiConsentDialog = true
+                            }
+                        },
+                        onCancel = vm::cancelTodayAnalysis,
+                        onConfigureAi = {
+                            navController.navigate("settings?section=ai") {
+                                launchSingleTop = true
+                            }
+                        },
                     )
                 }
             }
@@ -307,7 +335,6 @@ fun TodayScreen(navController: NavController) {
                 }
             }
 
-            // 数据卡片常驻直接滚动可见, 不再折叠 (显示哪些项由设置里的开关决定)。
             itemsIndexed(cards, key = { _, item -> item.metric.key }) { _, card ->
                 MetricCard(
                     title = card.metric.label,
@@ -319,7 +346,6 @@ fun TodayScreen(navController: NavController) {
                 )
             }
 
-            // ─── 运动记录: 当天每条运动的丰富预览 (时长/距离/消耗/速度/心率) ───
             if (HomeMetric.EXERCISE.key in state.enabledMetrics && state.exercises.isNotEmpty()) {
                 item(key = "exercise_section_header") {
                     Text(
@@ -332,7 +358,8 @@ fun TodayScreen(navController: NavController) {
                 items(state.exercises, key = { "exercise_preview_${it.id}" }) { exercise ->
                     ExercisePreviewCard(
                         exercise = exercise,
-                        onClick = { navController.navigate("exercise/${exercise.id}") },
+                        unitSystem = unitSystem,
+                        onClick = { navController.navigate("exercise/${Uri.encode(exercise.id)}") },
                     )
                 }
             }
@@ -344,8 +371,18 @@ fun TodayScreen(navController: NavController) {
                 onDismiss = { showExercisePicker = false },
                 onSelect = { exercise ->
                     showExercisePicker = false
-                    navController.navigate("exercise/${exercise.id}")
+                    navController.navigate("exercise/${Uri.encode(exercise.id)}")
                 },
+            )
+        }
+
+        if (showAiConsentDialog) {
+            AiConsentDialog(
+                onConfirm = {
+                    showAiConsentDialog = false
+                    vm.acceptAiConsentAndAnalyze()
+                },
+                onDismiss = { showAiConsentDialog = false },
             )
         }
 
@@ -417,6 +454,7 @@ private fun ExercisePickerDialog(
 @Composable
 private fun ExercisePreviewCard(
     exercise: ExerciseSession,
+    unitSystem: UnitSystem,
     onClick: () -> Unit,
 ) {
     val zone = remember { ZoneId.systemDefault() }
@@ -429,15 +467,18 @@ private fun ExercisePreviewCard(
     val category = remember(exercise) {
         ExerciseClassifier.displayName(ExerciseClassifier.displayCategory(exercise))
     }
-    // 自适应明细: 有哪个字段就展示哪个。
-    val stats = remember(exercise) {
+    val stats = remember(exercise, unitSystem) {
         buildList {
             add("时长" to "${exercise.durationMinutes} min")
-            exercise.distanceMeters?.takeIf { it > 0.0 }?.let { add("距离" to "%.2f km".format(it / 1000.0)) }
+            exercise.distanceMeters?.takeIf { it > 0.0 }?.let {
+                add("距离" to UnitFormatter.formatDistance(it, unitSystem))
+            }
             (exercise.activeCalories ?: exercise.totalCalories)?.takeIf { it > 0.0 }?.let {
                 add("消耗" to "${it.toInt()} kcal")
             }
-            exercise.avgSpeed?.takeIf { it > 0.0 }?.let { add("平均速度" to "%.1f km/h".format(it * 3.6)) }
+            exercise.avgSpeed?.takeIf { it > 0.0 }?.let {
+                add("平均速度" to UnitFormatter.formatSpeed(it, unitSystem))
+            }
             exercise.avgHeartRate?.takeIf { it > 0 }?.let { add("平均心率" to "$it bpm") }
         }
     }
@@ -542,7 +583,6 @@ private fun SyncMenuButton(onSync: (Long?) -> Unit) {
 
 @Composable
 private fun StopSyncButton(onStop: () -> Unit) {
-    // 同步中: 脉冲的「停止」按钮
     val infiniteTransition = rememberInfiniteTransition(label = "syncPulse")
     val pulseAlpha by infiniteTransition.animateFloat(
         initialValue = 1f,

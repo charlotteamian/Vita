@@ -6,23 +6,23 @@ import com.vita.healthtracker.data.local.entity.DailyHealthSnapshot
 import com.vita.healthtracker.data.local.entity.ExerciseSession
 import com.vita.healthtracker.data.local.entity.SleepSession
 import com.vita.healthtracker.data.prefs.SettingsPreferences
+import com.vita.healthtracker.data.prefs.UnitSystem
 import com.vita.healthtracker.data.repository.HealthRepository
 import com.vita.healthtracker.domain.ExerciseClassifier
 import com.vita.healthtracker.ui.components.StatsRange
 import java.time.DayOfWeek
-import java.time.YearMonth
-import java.time.LocalDate
-import java.time.ZoneId
 import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
-import kotlin.math.roundToInt
 
 data class StatsUiState(
     val range: StatsRange = StatsRange.Week,
@@ -35,7 +35,7 @@ data class StatsUiState(
     val selectedDay: StatsDayDetail? = null,
     /** X 轴标签列表（与 daily 一一对应） */
     val xLabels: List<String> = emptyList(),
-    /** 日视图下拉的「昨日 / 过去三天 / 过去七天」汇总 (#4)。 */
+    /** 日视图下拉的「昨日 / 过去三天 / 过去七天」汇总。 */
     val dayExtras: List<StatsRangeSummary> = emptyList(),
     /** 「全部」视图的累计总览 (不画图, 只用大数字汇总全部历史)。 */
     val allTimeSummary: AllTimeSummary? = null,
@@ -45,6 +45,10 @@ data class StatsUiState(
     val canGoNextPeriod: Boolean = false,
     /** 睡眠按当前图表槽位聚合后的摘要。年视图用它展示记录覆盖率和达标夜数。 */
     val sleepSummaries: List<StatsSleepSummary> = emptyList(),
+    /** 一周开始日偏好 (周一 / 周日)，用于周视图与数据日历网格对齐。 */
+    val weekStartDay: DayOfWeek = DayOfWeek.MONDAY,
+    /** 单位制偏好 (公制 / 英制)。 */
+    val unitSystem: UnitSystem = UnitSystem.METRIC,
 )
 
 data class StatsHistoryMonth(
@@ -77,7 +81,7 @@ data class AllTimeSummary(
 /** 日视图里「昨日 / 过去三天 / 过去七天」的一段汇总。 */
 data class StatsRangeSummary(
     val label: String,
-    val daily: DailyHealthSnapshot,   // 区间内步数/距离/卡路里求和, 心率取均值
+    val daily: DailyHealthSnapshot,
     val rangeDays: Int,
     val avgSteps: Long,
     val avgTotalCalories: Int?,
@@ -85,7 +89,7 @@ data class StatsRangeSummary(
     val avgStress: Int?,
     val sleepNights: Int,
     val avgSleepScore: Int?,
-    val sleepAvgMinutes: Long,        // 区间内有睡眠的天的平均睡眠时长
+    val sleepAvgMinutes: Long,
     val exerciseCount: Int,
     val exerciseMinutes: Long,
     val exerciseDistanceMeters: Double,
@@ -131,7 +135,6 @@ data class StatsDayDetail(
         get() = daily?.hasAnyDisplayData() == true || sleeps.any { it.totalMinutes > 0 } || exercises.isNotEmpty()
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
 class StatsViewModel(
     private val repo: HealthRepository,
     private val prefs: SettingsPreferences,
@@ -140,210 +143,204 @@ class StatsViewModel(
     private val _range = MutableStateFlow(StatsRange.Week)
     private val _calendarMonth = MutableStateFlow(YearMonth.now())
     private val _selectedDate = MutableStateFlow(LocalDate.now())
-    // 周/月/年图表的「当前周期锚点」: 一个落在所看周期内的日期。翻页只动它, 不影响下方日历。
     private val _anchor = MutableStateFlow(LocalDate.now())
 
-    val state: StateFlow<StatsUiState> =
-        combine(_range, prefs.weekStartDay, _calendarMonth, _selectedDate, _anchor) { range, weekStart, calendarMonth, selectedDate, anchor ->
-            StatsInputs(range, weekStart, calendarMonth, selectedDate, anchor)
-        }.flatMapLatest { input ->
+    // B-L5: 全量历史只订阅一次，切日期/翻月/切粒度不再重建 Room 查询或重复去重。
+    private val fullHistoryFlow: Flow<ChartSource> = run {
+        val zone = ZoneId.systemDefault()
+        val historyStartInstant = HISTORY_START.atStartOfDay(zone).toInstant()
+        combine(
+            repo.dailyRange(HISTORY_START, MAX_DATE),
+            repo.sleepRange(historyStartInstant, MAX_INSTANT),
+            repo.exerciseRange(historyStartInstant, MAX_INSTANT),
+        ) { daily, sleeps, exercises -> ChartSource(daily, sleeps, exercises) }
+    }
+
+    private val navInputsFlow: Flow<StatsNavInputs> = combine(
+        _range,
+        _calendarMonth,
+        _selectedDate,
+        _anchor,
+    ) { range, calendarMonth, selectedDate, anchor ->
+        StatsNavInputs(range, calendarMonth, selectedDate, anchor)
+    }
+
+    private val prefsFlow: Flow<StatsPrefs> = combine(
+        prefs.weekStartDay,
+        prefs.hideShortNightWalks,
+        prefs.unitSystem,
+    ) { weekStart, hideShortNightWalks, unitSystem ->
+        StatsPrefs(weekStart, hideShortNightWalks, unitSystem)
+    }
+
+    val state: StateFlow<StatsUiState> = combine(
+        navInputsFlow,
+        prefsFlow,
+        fullHistoryFlow,
+    ) { input, statsPrefs, history ->
         val range = input.range
-        val weekStart = input.weekStart
+        val weekStart = statsPrefs.weekStartDay
         val calendarMonth = input.calendarMonth
         val selectedDate = input.selectedDate
         val anchor = input.anchor
         val today = LocalDate.now()
-        // 周/月/年改为「固定窗口 + 翻页」: 每个周期只看一个完整窗口 (周=7天 / 月=该月全部天 / 年=12个月),
-        // 由 anchor 决定看哪个周期; 不再把所有月份/年份铺成一条无限时间轴。
+        val zone = ZoneId.systemDefault()
+
         val periodStart: LocalDate
         val periodEnd: LocalDate
         when (range) {
-            // 日视图: 多拉最近 7 天, 供「昨日 / 过去三天 / 过去七天」汇总 (#4)。
             StatsRange.Day -> { periodStart = today.minusDays(6); periodEnd = today }
-            // 周视图: 对齐到「一周开始日」偏好(周一/周日), 取所看周的起始日。
             StatsRange.Week -> { periodStart = startOfWeek(anchor, weekStart); periodEnd = periodStart.plusDays(6) }
-            // 月视图: 所看月份的 1 号到月末。
             StatsRange.Month -> { val ym = YearMonth.from(anchor); periodStart = ym.atDay(1); periodEnd = ym.atEndOfMonth() }
-            // 年视图: 所看年份的 1/1 到 12/31。
             StatsRange.Year -> { periodStart = LocalDate.of(anchor.year, 1, 1); periodEnd = LocalDate.of(anchor.year, 12, 31) }
-            // 「全部」: 整段历史, 从最早拉起 (下方提前返回, 不走窗口逻辑)。
-            StatsRange.All -> { periodStart = LocalDate.of(1900, 1, 1); periodEnd = today }
+            StatsRange.All -> { periodStart = HISTORY_START; periodEnd = today }
         }
-        val from = periodStart
-        val zone = ZoneId.systemDefault()
-        val fromInstant = from.atStartOfDay(zone).toInstant()
-        val sleepFromInstant = from.minusDays(1).atStartOfDay(zone).toInstant()
-        val toInstant = today.plusDays(1).atStartOfDay(zone).toInstant()
-        // 图表只查「当前周期窗口」, 而不是一路查到今天 (过去的月份/年份不该再带今天的数据)。
-        val chartToInstant = periodEnd.plusDays(1).atStartOfDay(zone).toInstant()
-        val calendarStart = calendarMonth.atDay(1)
-        val calendarEnd = calendarMonth.atEndOfMonth()
-        val calendarStartInstant = calendarStart.atStartOfDay(zone).toInstant()
-        val calendarSleepStartInstant = calendarStart.minusDays(1).atStartOfDay(zone).toInstant()
-        val calendarEndInstant = calendarEnd.plusDays(1).atStartOfDay(zone).toInstant()
 
-        val chartFlow = combine(
-            repo.dailyRange(from, periodEnd),
-            repo.sleepRange(sleepFromInstant, chartToInstant),
-            repo.exerciseRange(fromInstant, chartToInstant),
-        ) { daily, sleeps, exercises -> ChartSource(daily, sleeps, exercises) }
+        val visibleHistoryExercises = history.exercises.filter {
+            ExerciseClassifier.shouldShowInStats(it, zone, statsPrefs.hideShortNightWalks)
+        }
+        val dailyByDate = history.daily.associateBy { it.date }
+        val sleepsByDate = history.sleeps.groupBy { sleepDisplayDate(it, zone) }
+        val exercisesByDate = visibleHistoryExercises.groupBy {
+            runCatching { Instant.ofEpochMilli(it.startEpochMs).atZone(zone).toLocalDate() }.getOrNull()
+        }
 
-        val calendarFlow = combine(
-            repo.dailyRange(calendarStart, calendarEnd),
-            repo.sleepRange(calendarSleepStartInstant, calendarEndInstant),
-            repo.exerciseRange(calendarStartInstant, calendarEndInstant),
-        ) { daily, sleeps, exercises -> CalendarSource(daily, sleeps, exercises) }
+        val historyMonths = buildHistoryMonths(history.daily, history.sleeps, visibleHistoryExercises, zone)
+        val calendarDays = buildCalendarDays(calendarMonth, weekStart, dailyByDate, sleepsByDate, exercisesByDate)
+        val selectedDay = buildDayDetail(selectedDate, dailyByDate, sleepsByDate, exercisesByDate)
 
-        val historyFlow = combine(
-            repo.dailyRange(LocalDate.of(1900, 1, 1), today),
-            repo.sleepRange(LocalDate.of(1900, 1, 1).atStartOfDay(zone).toInstant(), toInstant),
-            repo.exerciseRange(LocalDate.of(1900, 1, 1).atStartOfDay(zone).toInstant(), toInstant),
-        ) { daily, sleeps, exercises -> ChartSource(daily, sleeps, exercises) }
-
-        combine(chartFlow, calendarFlow, historyFlow) { chart, calendar, history ->
-            val daily = chart.daily
-            val sleeps = chart.sleeps
-            val exercises = chart.exercises.filter { ExerciseClassifier.shouldShowInStats(it, zone) }
-            val historyExercises = history.exercises.filter { ExerciseClassifier.shouldShowInStats(it, zone) }
-            val historyMonths = buildHistoryMonths(history.daily, history.sleeps, historyExercises, zone)
-
-            // 「全部」视图不画图, 直接汇总整段历史返回 (不用走下面的网格/图表逻辑)。
-            if (range == StatsRange.All) {
-                return@combine StatsUiState(
-                    range = range,
-                    daily = emptyList(),
-                    sleeps = emptyList(),
-                    exercises = exercises.sortedByDescending { it.startEpochMs },
-                    calendarMonth = calendarMonth,
-                    calendarDays = buildCalendarDays(calendarMonth, calendar, zone),
-                    historyMonths = historyMonths,
-                    selectedDay = buildDayDetail(selectedDate, calendar, zone),
-                    xLabels = emptyList(),
-                    dayExtras = emptyList(),
-                    allTimeSummary = buildAllTimeSummary(daily, sleeps, exercises, zone),
-                )
-            }
-
-            // 运动明细列表应只展示「所选区间当期」的运动, 而不是图表为了铺历史而拉的宽窗口。
-            // (否则: 选「日」会显示最近一周, 选「月/年」会显示全部历史 —— 与所选粒度不符。)
-            // 运动明细只展示所选周期窗口内的运动 (日=今天 / 周=所看周 / 月=所看月 / 年=所看年)。
-            val detailFrom = if (range == StatsRange.Day) today else periodStart
-            val detailTo = periodEnd
-            val detailExercises = exercises.filter {
-                val d = runCatching { Instant.ofEpochMilli(it.startEpochMs).atZone(zone).toLocalDate() }.getOrNull()
-                d != null && !d.isBefore(detailFrom) && !d.isAfter(detailTo)
-            }.sortedByDescending { it.startEpochMs }
-
-            // Generate full date grid based on range
-            val dateGrid = mutableListOf<LocalDate>()
-            
-            when (range) {
-                StatsRange.All -> Unit // 已在上方提前返回, 这里不会执行。
-                StatsRange.Day -> dateGrid.add(today)
-                // 周: 所看周的 7 天 (周一→周日, 已按偏好对齐)。
-                StatsRange.Week -> for (i in 0..6) dateGrid.add(periodStart.plusDays(i.toLong()))
-                // 月: 所看月份的每一天 (28-31 个槽位), 没数据的天后续会被图表过滤掉。
-                StatsRange.Month -> {
-                    val ym = YearMonth.from(anchor)
-                    for (d in 1..ym.lengthOfMonth()) dateGrid.add(ym.atDay(d))
-                }
-                // 年: 所看年份的 12 个月 (每月 1 号代表该月)。
-                StatsRange.Year -> for (m in 1..12) dateGrid.add(LocalDate.of(anchor.year, m, 1))
-            }
-
-            // Map DB items to grid
-            val aggDaily = dateGrid.map { gridDate ->
-                val items = when (range) {
-                    // 日/周/月: 网格逐天, 精确匹配那一天。
-                    StatsRange.Day, StatsRange.Week, StatsRange.Month, StatsRange.All ->
-                        daily.filter { it.date == gridDate.toString() }
-                    // 年: 网格逐月 (每月 1 号代表该月), 把该月所有天归到这一格。
-                    StatsRange.Year -> daily.filter { runCatching { LocalDate.parse(it.date).withDayOfMonth(1) }.getOrNull() == gridDate }
-                }
-                val exerciseItems = exerciseItemsForGrid(range, gridDate, exercises, zone)
-                val base = if (items.isNotEmpty()) aggregateDaily(range, gridDate, items)
-                else DailyHealthSnapshot(gridDate.toString(), steps = 0)
-                base.withExerciseFallback(exerciseItems)
-            }
-
-            val aggSleeps = dateGrid.map { gridDate ->
-                val items = sleepItemsForGrid(range, gridDate, sleeps, zone)
-                if (items.isNotEmpty()) aggregateSleep(gridDate, items, zone)
-                else SleepSession(
-                    id = gridDate.toString(),
-                    startEpochMs = gridDate.atStartOfDay(zone).toInstant().toEpochMilli(),
-                    endEpochMs = gridDate.atStartOfDay(zone).toInstant().toEpochMilli(),
-                    totalMinutes = 0,
-                    deepMinutes = 0,
-                    lightMinutes = 0,
-                    remMinutes = 0,
-                    awakeMinutes = 0,
-                    sleepScore = null,
-                    source = "Empty",
-                )
-            }
-            val sleepSummaries = dateGrid.map { gridDate ->
-                buildSleepSummary(gridDate, sleepItemsForGrid(range, gridDate, sleeps, zone), zone)
-            }
-
-            // 生成 X 轴标签
-            val xLabels = dateGrid.mapIndexed { index, localDate ->
-                when (range) {
-                    StatsRange.Day, StatsRange.All -> ""
-                    StatsRange.Week -> localDate.dayOfWeek.let {
-                        when (it) {
-                            java.time.DayOfWeek.MONDAY -> "一"
-                            java.time.DayOfWeek.TUESDAY -> "二"
-                            java.time.DayOfWeek.WEDNESDAY -> "三"
-                            java.time.DayOfWeek.THURSDAY -> "四"
-                            java.time.DayOfWeek.FRIDAY -> "五"
-                            java.time.DayOfWeek.SATURDAY -> "六"
-                            java.time.DayOfWeek.SUNDAY -> "日"
-                        }
-                    }
-                    // 月视图: 逐天展开, X 轴标日号 (1, 2, … 31)。
-                    StatsRange.Month -> "${localDate.dayOfMonth}"
-                    // 年视图: 逐月展开, X 轴标月份 (1月 … 12月)。
-                    StatsRange.Year -> "${localDate.monthValue}月"
-                }
-            }
-
-            val dayExtras = if (range == StatsRange.Day) {
-                listOf(
-                    buildRangeSummary("昨日", today.minusDays(1), today.minusDays(1), daily, sleeps, exercises, zone),
-                    buildRangeSummary("过去三天", today.minusDays(2), today, daily, sleeps, exercises, zone),
-                    buildRangeSummary("过去7天", today.minusDays(6), today, daily, sleeps, exercises, zone),
-                )
-            } else emptyList()
-
-            // 周/月/年图表当前所看周期的标题 + 能否再往后翻 (后面还有更近的周期)。
-            val periodLabel = when (range) {
-                StatsRange.Week -> "${periodStart.monthValue}/${periodStart.dayOfMonth} – ${periodEnd.monthValue}/${periodEnd.dayOfMonth}"
-                StatsRange.Month -> "${anchor.year}年${anchor.monthValue}月"
-                StatsRange.Year -> "${anchor.year}年"
-                else -> ""
-            }
-            val canGoNextPeriod = when (range) {
-                StatsRange.Week, StatsRange.Month, StatsRange.Year -> periodEnd.isBefore(today)
-                else -> false
-            }
-
-            StatsUiState(
+        if (range == StatsRange.All) {
+            return@combine StatsUiState(
                 range = range,
-                daily = aggDaily,
-                sleeps = aggSleeps,
-                exercises = detailExercises,
+                daily = emptyList(),
+                sleeps = emptyList(),
+                exercises = visibleHistoryExercises.sortedByDescending { it.startEpochMs },
                 calendarMonth = calendarMonth,
-                calendarDays = buildCalendarDays(calendarMonth, calendar, zone),
+                calendarDays = calendarDays,
                 historyMonths = historyMonths,
-                selectedDay = buildDayDetail(selectedDate, calendar, zone),
-                xLabels = xLabels,
-                dayExtras = dayExtras,
-                periodLabel = periodLabel,
-                canGoNextPeriod = canGoNextPeriod,
-                sleepSummaries = sleepSummaries,
+                selectedDay = selectedDay,
+                xLabels = emptyList(),
+                dayExtras = emptyList(),
+                allTimeSummary = buildAllTimeSummary(history.daily, history.sleeps, visibleHistoryExercises, zone),
+                weekStartDay = weekStart,
+                unitSystem = statsPrefs.unitSystem,
             )
         }
+
+        val periodStartStr = periodStart.toString()
+        val periodEndStr = periodEnd.toString()
+        val fromMs = periodStart.atStartOfDay(zone).toInstant().toEpochMilli()
+        val sleepFromMs = periodStart.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val chartToMs = periodEnd.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+
+        val daily = history.daily.filter { it.date in periodStartStr..periodEndStr }
+        val sleeps = history.sleeps.filter { it.startEpochMs in sleepFromMs..chartToMs }
+        val exercises = visibleHistoryExercises.filter { it.startEpochMs in fromMs..chartToMs }
+
+        val detailFrom = if (range == StatsRange.Day) today else periodStart
+        val detailTo = periodEnd
+        val detailExercises = exercises.filter {
+            val d = runCatching { Instant.ofEpochMilli(it.startEpochMs).atZone(zone).toLocalDate() }.getOrNull()
+            d != null && !d.isBefore(detailFrom) && !d.isAfter(detailTo)
+        }.sortedByDescending { it.startEpochMs }
+
+        val dateGrid = mutableListOf<LocalDate>()
+        when (range) {
+            StatsRange.All -> Unit
+            StatsRange.Day -> dateGrid.add(today)
+            StatsRange.Week -> for (i in 0..6) dateGrid.add(periodStart.plusDays(i.toLong()))
+            StatsRange.Month -> {
+                val ym = YearMonth.from(anchor)
+                for (d in 1..ym.lengthOfMonth()) dateGrid.add(ym.atDay(d))
+            }
+            StatsRange.Year -> for (m in 1..12) dateGrid.add(LocalDate.of(anchor.year, m, 1))
+        }
+
+        val aggDaily = dateGrid.map { gridDate ->
+            val items = when (range) {
+                StatsRange.Day, StatsRange.Week, StatsRange.Month, StatsRange.All ->
+                    daily.filter { it.date == gridDate.toString() }
+                StatsRange.Year -> daily.filter { runCatching { LocalDate.parse(it.date).withDayOfMonth(1) }.getOrNull() == gridDate }
+            }
+            val exerciseItems = exerciseItemsForGrid(range, gridDate, exercises, zone)
+            val base = if (items.isNotEmpty()) aggregateDaily(range, gridDate, items)
+            else DailyHealthSnapshot(gridDate.toString(), steps = 0)
+            base.withExerciseFallback(exerciseItems)
+        }
+
+        val aggSleeps = dateGrid.map { gridDate ->
+            val items = sleepItemsForGrid(range, gridDate, sleeps, zone)
+            if (items.isNotEmpty()) aggregateSleep(gridDate, items, zone)
+            else SleepSession(
+                id = gridDate.toString(),
+                startEpochMs = gridDate.atStartOfDay(zone).toInstant().toEpochMilli(),
+                endEpochMs = gridDate.atStartOfDay(zone).toInstant().toEpochMilli(),
+                totalMinutes = 0,
+                deepMinutes = 0,
+                lightMinutes = 0,
+                remMinutes = 0,
+                awakeMinutes = 0,
+                sleepScore = null,
+                source = "Empty",
+            )
+        }
+        val sleepSummaries = dateGrid.map { gridDate ->
+            buildSleepSummary(gridDate, sleepItemsForGrid(range, gridDate, sleeps, zone), zone)
+        }
+
+        val xLabels = dateGrid.map { localDate ->
+            when (range) {
+                StatsRange.Day, StatsRange.All -> ""
+                StatsRange.Week -> when (localDate.dayOfWeek) {
+                    DayOfWeek.MONDAY -> "一"
+                    DayOfWeek.TUESDAY -> "二"
+                    DayOfWeek.WEDNESDAY -> "三"
+                    DayOfWeek.THURSDAY -> "四"
+                    DayOfWeek.FRIDAY -> "五"
+                    DayOfWeek.SATURDAY -> "六"
+                    DayOfWeek.SUNDAY -> "日"
+                }
+                StatsRange.Month -> "${localDate.dayOfMonth}"
+                StatsRange.Year -> "${localDate.monthValue}月"
+            }
+        }
+
+        val dayExtras = if (range == StatsRange.Day) {
+            listOf(
+                buildRangeSummary("昨日", today.minusDays(1), today.minusDays(1), daily, sleeps, exercises, zone),
+                buildRangeSummary("过去三天", today.minusDays(2), today, daily, sleeps, exercises, zone),
+                buildRangeSummary("过去7天", today.minusDays(6), today, daily, sleeps, exercises, zone),
+            )
+        } else emptyList()
+
+        val periodLabel = when (range) {
+            StatsRange.Week -> "${periodStart.monthValue}/${periodStart.dayOfMonth} – ${periodEnd.monthValue}/${periodEnd.dayOfMonth}"
+            StatsRange.Month -> "${anchor.year}年${anchor.monthValue}月"
+            StatsRange.Year -> "${anchor.year}年"
+            else -> ""
+        }
+        val canGoNextPeriod = when (range) {
+            StatsRange.Week, StatsRange.Month, StatsRange.Year -> periodEnd.isBefore(today)
+            else -> false
+        }
+
+        StatsUiState(
+            range = range,
+            daily = aggDaily,
+            sleeps = aggSleeps,
+            exercises = detailExercises,
+            calendarMonth = calendarMonth,
+            calendarDays = calendarDays,
+            historyMonths = historyMonths,
+            selectedDay = selectedDay,
+            xLabels = xLabels,
+            dayExtras = dayExtras,
+            periodLabel = periodLabel,
+            canGoNextPeriod = canGoNextPeriod,
+            sleepSummaries = sleepSummaries,
+            weekStartDay = weekStart,
+            unitSystem = statsPrefs.unitSystem,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsUiState())
 
     private fun aggregateDaily(range: StatsRange, date: LocalDate, items: List<DailyHealthSnapshot>): DailyHealthSnapshot {
@@ -373,10 +370,6 @@ class StatsViewModel(
 
     private fun aggregateSleep(date: LocalDate, items: List<SleepSession>, zone: ZoneId): SleepSession {
         val ms = date.atStartOfDay(zone).toInstant().toEpochMilli()
-        // 修复「一个月 15 小时」: 同一晚可能有多条记录 (多数据源 / 小睡 / 碎片),
-        // 旧逻辑把它们全部累加再除以条数, 一旦某晚多条记录就会把均值抬高甚至失真。
-        // 现在: ① 先过滤掉单条 <=0 或 >16h 的脏记录; ② 按「睡眠归属日」分组, 每晚只取最长的一条主睡眠;
-        // ③ 再对各晚主睡眠取平均, 得到「平均每晚睡眠」, 物理上不可能再超过 16h。
         val perNight = primarySleeps(items, zone, date)
 
         if (perNight.isEmpty()) {
@@ -448,7 +441,6 @@ class StatsViewModel(
         )
     }
 
-    /** 返回 today 当周的起始日: 距离 today 最近的、在其之前(含当天)的 weekStart 那天。 */
     private fun startOfWeek(today: LocalDate, weekStart: DayOfWeek): LocalDate {
         val diff = (today.dayOfWeek.value - weekStart.value + 7) % 7
         return today.minusDays(diff.toLong())
@@ -461,7 +453,6 @@ class StatsViewModel(
             if (sleep.endEpochMs > sleep.startEpochMs) end else start
         }.getOrNull()
 
-    /** 汇总一段日期范围 (闭区间) 供日视图下拉展示。 */
     private fun buildRangeSummary(
         label: String,
         fromDate: LocalDate,
@@ -474,9 +465,7 @@ class StatsViewModel(
         fun LocalDate.inRange() = !isBefore(fromDate) && !isAfter(toDate)
         val dItems = daily.filter { runCatching { LocalDate.parse(it.date) }.getOrNull()?.inRange() == true }
         val rangeDays = (ChronoUnit.DAYS.between(fromDate, toDate).toInt() + 1).coerceAtLeast(1)
-        // 复用 Month 聚合: 步数/距离/卡路里求和, 心率取均值。
         val agg = aggregateDaily(StatsRange.Month, toDate, dItems)
-        // 与 aggregateSleep 一致: 每晚只取最长主睡眠 (过滤 >16h 脏数据 + 同晚多源去重), 再求平均。
         val nightlySessions = primarySleeps(
             sleeps.filter { sleepDisplayDate(it, zone)?.inRange() == true },
             zone,
@@ -538,7 +527,7 @@ class StatsViewModel(
         else -> 9
     }
 
-    /** 汇总「全部」视图: 整段历史的累计步数/距离/卡路里、运动、睡眠与平均心率。 */
+    /** 汇总「全部」视图: 复用 primarySleeps 去重并过滤 >16h 异常睡眠 (B-M5)。 */
     private fun buildAllTimeSummary(
         daily: List<DailyHealthSnapshot>,
         sleeps: List<SleepSession>,
@@ -546,9 +535,8 @@ class StatsViewModel(
         zone: ZoneId,
     ): AllTimeSummary {
         val realDaily = daily.filter { it.hasChartableData() }
-        val realSleeps = sleeps.filter { it.totalMinutes > 0 }
+        val realSleeps = primarySleeps(sleeps, zone)
 
-        // 覆盖到的有效数据日期 (步数/活动/睡眠/运动任一)。
         val dataDates = buildSet {
             realDaily.forEach { runCatching { LocalDate.parse(it.date) }.getOrNull()?.let(::add) }
             realSleeps.forEach { sleepDisplayDate(it, zone)?.let(::add) }
@@ -610,11 +598,6 @@ class StatsViewModel(
         )
     }
 
-    /**
-     * 是否有「可上图」的真实数据。
-     * 故意**排除** totalCalories(总消耗) —— 没戴表那天佳明返回的恒定基础代谢若算进来,
-     * 月/年视图会被拉回很多年前(每年/每月都"有数据"), 见 #2。必须有真实活动或生理信号。
-     */
     private fun DailyHealthSnapshot.hasChartableData(): Boolean =
         steps > 0 ||
             (distanceMeters ?: 0.0) > 0.0 ||
@@ -630,17 +613,21 @@ class StatsViewModel(
             (hrv ?: 0) > 0 ||
             (weightKg ?: 0.0) > 0.0
 
-    private fun buildCalendarDays(month: YearMonth, source: CalendarSource, zone: ZoneId): List<StatsCalendarDay> {
+    /** B-L4: 按 weekStartDay 偏好对齐日历网格（周一或周日起始）。 */
+    private fun buildCalendarDays(
+        month: YearMonth,
+        weekStart: DayOfWeek,
+        dailyByDate: Map<String, DailyHealthSnapshot>,
+        sleepsByDate: Map<LocalDate?, List<SleepSession>>,
+        exercisesByDate: Map<LocalDate?, List<ExerciseSession>>,
+    ): List<StatsCalendarDay> {
         val first = month.atDay(1)
-        val gridStart = first.minusDays(((first.dayOfWeek.value - DayOfWeek.MONDAY.value + 7) % 7).toLong())
+        val gridStart = first.minusDays(((first.dayOfWeek.value - weekStart.value + 7) % 7).toLong())
         return (0 until 42).map { offset ->
             val date = gridStart.plusDays(offset.toLong())
-            val daily = source.daily.firstOrNull { it.date == date.toString() }
-            val daySleeps = source.sleeps.filter { sleepDisplayDate(it, zone) == date }
-            val dayExercises = source.exercises.filter {
-                ExerciseClassifier.shouldShowInStats(it, zone) &&
-                    runCatching { Instant.ofEpochMilli(it.startEpochMs).atZone(zone).toLocalDate() }.getOrNull() == date
-            }
+            val daily = dailyByDate[date.toString()]
+            val daySleeps = sleepsByDate[date].orEmpty()
+            val dayExercises = exercisesByDate[date].orEmpty()
             StatsCalendarDay(
                 date = date,
                 inMonth = YearMonth.from(date) == month,
@@ -654,17 +641,17 @@ class StatsViewModel(
         }
     }
 
-    private fun buildDayDetail(date: LocalDate, source: CalendarSource, zone: ZoneId): StatsDayDetail {
-        val sleeps = source.sleeps.filter {
-            sleepDisplayDate(it, zone) == date
-        }
-        val exercises = source.exercises.filter {
-            ExerciseClassifier.shouldShowInStats(it, zone) &&
-                runCatching { Instant.ofEpochMilli(it.startEpochMs).atZone(zone).toLocalDate() }.getOrNull() == date
-        }
+    private fun buildDayDetail(
+        date: LocalDate,
+        dailyByDate: Map<String, DailyHealthSnapshot>,
+        sleepsByDate: Map<LocalDate?, List<SleepSession>>,
+        exercisesByDate: Map<LocalDate?, List<ExerciseSession>>,
+    ): StatsDayDetail {
+        val sleeps = sleepsByDate[date].orEmpty()
+        val exercises = exercisesByDate[date].orEmpty()
         return StatsDayDetail(
             date = date,
-            daily = source.daily.firstOrNull { it.date == date.toString() },
+            daily = dailyByDate[date.toString()],
             sleeps = sleeps,
             exercises = exercises,
         )
@@ -672,11 +659,9 @@ class StatsViewModel(
 
     fun setRange(range: StatsRange) {
         _range.value = range
-        // 切粒度时把周期锚点拉回今天, 默认看最新一周/月/年。
         _anchor.value = LocalDate.now()
     }
 
-    /** 图表往前翻一个周期 (上一周 / 上一月 / 上一年)。 */
     fun previousPeriod() {
         _anchor.value = when (_range.value) {
             StatsRange.Week -> _anchor.value.minusWeeks(1)
@@ -686,8 +671,9 @@ class StatsViewModel(
         }
     }
 
-    /** 图表往后翻一个周期, 不超过今天所在周期。 */
+    /** B-M5: 只要 canGoNextPeriod 为 true，就允许向后翻页并夹紧到 today。 */
     fun nextPeriod() {
+        if (!state.value.canGoNextPeriod) return
         val today = LocalDate.now()
         val next = when (_range.value) {
             StatsRange.Week -> _anchor.value.plusWeeks(1)
@@ -695,10 +681,9 @@ class StatsViewModel(
             StatsRange.Year -> _anchor.value.plusYears(1)
             else -> _anchor.value
         }
-        if (!next.isAfter(today)) _anchor.value = next
+        _anchor.value = minOf(next, today)
     }
 
-    /** 图表回到今天所在周期。 */
     fun jumpPeriodToToday() { _anchor.value = LocalDate.now() }
 
     fun previousCalendarMonth() {
@@ -725,28 +710,26 @@ class StatsViewModel(
         _selectedDate.value = month.atDay(1)
     }
 
-    /** 日历回到本月并选中今天 (#6)。 */
     fun jumpToToday() {
         val today = LocalDate.now()
         _calendarMonth.value = YearMonth.from(today)
         _selectedDate.value = today
     }
 
-    private data class StatsInputs(
+    private data class StatsNavInputs(
         val range: StatsRange,
-        val weekStart: DayOfWeek,
         val calendarMonth: YearMonth,
         val selectedDate: LocalDate,
         val anchor: LocalDate,
     )
 
-    private data class ChartSource(
-        val daily: List<DailyHealthSnapshot>,
-        val sleeps: List<SleepSession>,
-        val exercises: List<ExerciseSession>,
+    private data class StatsPrefs(
+        val weekStartDay: DayOfWeek,
+        val hideShortNightWalks: Boolean,
+        val unitSystem: UnitSystem,
     )
 
-    private data class CalendarSource(
+    private data class ChartSource(
         val daily: List<DailyHealthSnapshot>,
         val sleeps: List<SleepSession>,
         val exercises: List<ExerciseSession>,
@@ -776,6 +759,12 @@ class StatsViewModel(
         return datesByMonth
             .map { (month, dates) -> StatsHistoryMonth(month, dates.size) }
             .sortedWith(compareByDescending<StatsHistoryMonth> { it.yearMonth.year }.thenByDescending { it.yearMonth.monthValue })
+    }
+
+    private companion object {
+        val HISTORY_START: LocalDate = LocalDate.of(1900, 1, 1)
+        val MAX_DATE: LocalDate = LocalDate.of(9999, 12, 31)
+        val MAX_INSTANT: Instant = Instant.ofEpochMilli(Long.MAX_VALUE)
     }
 }
 

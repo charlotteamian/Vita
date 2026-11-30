@@ -31,12 +31,16 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
@@ -52,34 +56,45 @@ import com.patrykandpatrick.vico.core.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
 import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
 import com.patrykandpatrick.vico.core.cartesian.layer.LineCartesianLayer
+import com.vita.healthtracker.R
+import com.vita.healthtracker.VitaApplication
+import com.vita.healthtracker.data.prefs.UnitSystem
 import com.vita.healthtracker.domain.ExerciseClassifier
 import com.vita.healthtracker.ui.components.MetricCard
+import com.vita.healthtracker.ui.components.UnitFormatter
 import com.vita.healthtracker.ui.theme.VitaActive
 import com.vita.healthtracker.ui.theme.VitaGradients
 import com.vita.healthtracker.ui.theme.VitaHeart
 import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
 import com.vita.healthtracker.ui.vitaViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit) {
     val vm = vitaViewModel<ExerciseDetailViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
+    val appContext = LocalContext.current.applicationContext as VitaApplication
+    val unitSystem by appContext.container.settingsPreferences.unitSystem
+        .collectAsStateWithLifecycle(initialValue = UnitSystem.METRIC)
+    val scope = rememberCoroutineScope()
+    var deleting by remember(exerciseId) { mutableStateOf(false) }
 
     LaunchedEffect(exerciseId) {
         vm.load(exerciseId)
     }
 
-    val hrProducer = remember { CartesianChartModelProducer() }
+    // B-L6: 按 exerciseId 隔离 Vico producer，并仅在采样点 >= 2 时喂给图表避免单点异常。
+    val hrProducer = remember(exerciseId) { CartesianChartModelProducer() }
 
-    LaunchedEffect(state.heartRates) {
+    LaunchedEffect(exerciseId, state.heartRates) {
         val hr = state.heartRates
-        if (hr.isNotEmpty()) {
+        if (hr.size >= 2) {
             withContext(Dispatchers.Default) {
                 hrProducer.runTransaction {
                     lineSeries { series(hr.map { it.bpm.toDouble() }) }
@@ -133,8 +148,13 @@ fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit) {
                     exercise = ex,
                     onSave = vm::updateUserFields,
                     onDelete = {
-                        vm.deleteExercise()
-                        onBack()
+                        if (!deleting) {
+                            deleting = true
+                            scope.launch {
+                                vm.deleteExerciseAndWait()
+                                onBack()
+                            }
+                        }
                     },
                 )
                 Row(
@@ -187,7 +207,7 @@ fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit) {
                     }
                 }
 
-                ExerciseMetricSection(ex)
+                ExerciseMetricSection(ex, unitSystem)
 
                 if (state.heartRates.isNotEmpty()) {
                     Card(
@@ -201,29 +221,39 @@ fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit) {
                                 .padding(16.dp),
                         ) {
                             Text(
-                                text = "心率变化图",
+                                text = stringResource(R.string.exercise_hr_chart_title),
                                 style = MaterialTheme.typography.titleLarge,
                                 color = VitaHeart,
                                 modifier = Modifier.padding(bottom = 12.dp),
                             )
-                            val hrAxisLabel = rememberAxisLabelComponent(color = VitaOnSurfaceMuted)
-                            CartesianChartHost(
-                                chart = rememberCartesianChart(
-                                    rememberLineCartesianLayer(
-                                        lineProvider = LineCartesianLayer.LineProvider.series(
-                                            LineCartesianLayer.rememberLine(
-                                                fill = LineCartesianLayer.LineFill.single(fill(VitaHeart)),
-                                                thickness = 3.dp,
-                                                areaFill = LineCartesianLayer.AreaFill.single(fill(VitaHeart.copy(alpha = 0.16f))),
-                                            )
+                            if (state.heartRates.size >= 2) {
+                                key(exerciseId) {
+                                    val hrAxisLabel = rememberAxisLabelComponent(color = VitaOnSurfaceMuted)
+                                    CartesianChartHost(
+                                        chart = rememberCartesianChart(
+                                            rememberLineCartesianLayer(
+                                                lineProvider = LineCartesianLayer.LineProvider.series(
+                                                    LineCartesianLayer.rememberLine(
+                                                        fill = LineCartesianLayer.LineFill.single(fill(VitaHeart)),
+                                                        thickness = 3.dp,
+                                                        areaFill = LineCartesianLayer.AreaFill.single(fill(VitaHeart.copy(alpha = 0.16f))),
+                                                    )
+                                                ),
+                                            ),
+                                            startAxis = VerticalAxis.rememberStart(label = hrAxisLabel),
+                                            bottomAxis = HorizontalAxis.rememberBottom(label = hrAxisLabel),
                                         ),
-                                    ),
-                                    startAxis = VerticalAxis.rememberStart(label = hrAxisLabel),
-                                    bottomAxis = HorizontalAxis.rememberBottom(label = hrAxisLabel),
-                                ),
-                                modelProducer = hrProducer,
-                                modifier = Modifier.fillMaxWidth().height(200.dp),
-                            )
+                                        modelProducer = hrProducer,
+                                        modifier = Modifier.fillMaxWidth().height(200.dp),
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = stringResource(R.string.exercise_hr_single_point, state.heartRates.first().bpm),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
                     }
                 }
@@ -362,7 +392,12 @@ private fun ExerciseTitleCard(
             title = { Text("删除这条记录？") },
             text = { Text("删除后会从统计和首页中隐藏。") },
             confirmButton = {
-                TextButton(onClick = onDelete) {
+                TextButton(
+                    onClick = {
+                        confirmDelete = false
+                        onDelete()
+                    },
+                ) {
                     Text("删除", color = MaterialTheme.colorScheme.error)
                 }
             },
@@ -376,10 +411,13 @@ private fun ExerciseTitleCard(
 }
 
 @Composable
-private fun ExerciseMetricSection(ex: com.vita.healthtracker.data.local.entity.ExerciseSession) {
-    val rows = remember(ex) {
+private fun ExerciseMetricSection(
+    ex: com.vita.healthtracker.data.local.entity.ExerciseSession,
+    unitSystem: UnitSystem,
+) {
+    val rows = remember(ex, unitSystem) {
         buildList {
-            ex.distanceMeters?.takeIf { it > 0.0 }?.let { add("距离" to "%.2f km".format(it / 1000.0)) }
+            ex.distanceMeters?.takeIf { it > 0.0 }?.let { add("距离" to UnitFormatter.formatDistance(it, unitSystem)) }
             ex.elapsedMinutes?.takeIf { it > 0L }?.let { add("总耗时" to "$it 分钟") }
             ex.movingMinutes?.takeIf { it > 0L }?.let { add("移动时间" to "$it 分钟") }
             ex.totalCalories?.takeIf { it > 0.0 }?.let { add("总消耗" to "${it.toInt()} kcal") }
@@ -388,17 +426,17 @@ private fun ExerciseMetricSection(ex: com.vita.healthtracker.data.local.entity.E
             ex.avgCadence?.takeIf { it > 0.0 }?.let { add("平均踏频" to "%.0f 步/分".format(it)) }
             ex.maxCadence?.takeIf { it > 0.0 }?.let { add("最大踏频" to "%.0f 步/分".format(it)) }
             ex.avgSpeed?.takeIf { it > 0.0 }?.let {
-                add("平均速度" to "%.1f km/h".format(it * 3.6))
-                paceText(it)?.let { pace -> add("平均配速" to pace) }
+                add("平均速度" to UnitFormatter.formatSpeed(it, unitSystem))
+                UnitFormatter.formatPace(it, unitSystem)?.let { pace -> add("平均配速" to pace) }
             }
-            ex.maxSpeed?.takeIf { it > 0.0 }?.let { add("最快速度" to "%.1f km/h".format(it * 3.6)) }
-            ex.elevationGainMeters?.takeIf { it > 0.0 }?.let { add("累计爬升" to "%.0f m".format(it)) }
-            ex.elevationLossMeters?.takeIf { it > 0.0 }?.let { add("累计下降" to "%.0f m".format(it)) }
-            ex.minElevationMeters?.takeIf { it > 0.0 }?.let { add("最低海拔" to "%.0f m".format(it)) }
-            ex.maxElevationMeters?.takeIf { it > 0.0 }?.let { add("最高海拔" to "%.0f m".format(it)) }
+            ex.maxSpeed?.takeIf { it > 0.0 }?.let { add("最快速度" to UnitFormatter.formatSpeed(it, unitSystem)) }
+            ex.elevationGainMeters?.takeIf { it > 0.0 }?.let { add("累计爬升" to UnitFormatter.formatElevation(it, unitSystem)) }
+            ex.elevationLossMeters?.takeIf { it > 0.0 }?.let { add("累计下降" to UnitFormatter.formatElevation(it, unitSystem)) }
+            ex.minElevationMeters?.takeIf { it > 0.0 }?.let { add("最低海拔" to UnitFormatter.formatElevation(it, unitSystem)) }
+            ex.maxElevationMeters?.takeIf { it > 0.0 }?.let { add("最高海拔" to UnitFormatter.formatElevation(it, unitSystem)) }
             ex.trainingEffect?.takeIf { it > 0.0 }?.let { add("有氧训练效果" to "%.1f".format(it)) }
             ex.anaerobicTrainingEffect?.takeIf { it > 0.0 }?.let { add("无氧训练效果" to "%.1f".format(it)) }
-            ex.avgStrideLengthMeters?.takeIf { it > 0.0 }?.let { add("平均步幅" to "%.2f m".format(it)) }
+            ex.avgStrideLengthMeters?.takeIf { it > 0.0 }?.let { add("平均步幅" to UnitFormatter.formatElevation(it, unitSystem, decimals = 2)) }
             ex.avgPowerWatts?.takeIf { it > 0.0 }?.let { add("平均功率" to "%.0f W".format(it)) }
             ex.maxPowerWatts?.takeIf { it > 0.0 }?.let { add("最大功率" to "%.0f W".format(it)) }
             ex.sweatLossMl?.takeIf { it > 0.0 }?.let { add("估计汗液流失" to "%.0f ml".format(it)) }
@@ -423,7 +461,7 @@ private fun ExerciseMetricSection(ex: com.vita.healthtracker.data.local.entity.E
             )
             if (rows.isEmpty()) {
                 Text(
-                    text = "暂无更多明细。Garmin 返回活动摘要后会自动补充。",
+                    text = stringResource(R.string.exercise_no_more_details),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -463,12 +501,4 @@ private fun sourceLabel(source: String): String = when {
     source.contains("garmin", ignoreCase = true) -> "Garmin Connect"
     source.contains("health", ignoreCase = true) -> "Health Connect"
     else -> source
-}
-
-private fun paceText(speedMetersPerSecond: Double): String? {
-    if (speedMetersPerSecond <= 0.0) return null
-    val secondsPerKm = (1000.0 / speedMetersPerSecond).toInt()
-    val minutes = secondsPerKm / 60
-    val seconds = secondsPerKm % 60
-    return "%d'%02d\" /km".format(minutes, seconds)
 }

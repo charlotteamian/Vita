@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AI 隐私授权确认弹窗 (S-H5) -->
+    <string name="ai_consent_title">AI 健康分析隐私说明</string>
+    <string name="ai_consent_intro">发起 AI 分析前，请确认以下数据传输与使用范围：</string>
+    <string name="ai_consent_bullet_data">• 发送内容：所选时间段的聚合健康摘要（步数、心率、HRV、压力等）、睡眠与运动统计、心情备注，以及可选的生理周期记录（仅在设置中开启生理周期追踪时包含）。不包含原始传感器波形、Garmin 原始 JSON 与运动自由备注。</string>
+    <string name="ai_consent_bullet_channel">• 传输方式：数据仅通过 HTTPS 从本机直接发送至你在设置中指定的 AI 服务商接口，Vita 不经过任何中转或云端服务器。</string>
+    <string name="ai_consent_bullet_medical">• 免责说明：AI 解读仅供日常健康参考，不构成医疗诊断或治疗建议。</string>
+    <string name="ai_consent_agree">同意并继续</string>
+    <string name="ai_consent_cancel">取消</string>
+
+    <!-- 趋势页 (Trends) -->
+    <string name="trends_setup_title">配置 AI 后开启趋势洞察</string>
+    <string name="trends_setup_desc">「趋势」页依赖 AI 对多周期睡眠、心率、运动、情绪与习惯进行跨维度解读。完成 AI 接口配置前，本页暂无法生成趋势洞察。</string>
+    <string name="trends_setup_step_1_title">1. 在设置中配置 AI 服务商</string>
+    <string name="trends_setup_step_1_body">进入「设置 → AI 分析」，选择服务商并填入你的 HTTPS API Key（仅加密保存在本机）。</string>
+    <string name="trends_setup_step_2_title">2. 返回本页生成跨周期趋势解读</string>
+    <string name="trends_setup_step_2_body">配置完成后回到「趋势」页，选择近三月、近一年或全部区间，即可一键生成 AI 洞察。</string>
+    <string name="trends_setup_cta">前往配置 AI</string>
+    <string name="trends_setup_privacy_note">常规健康数据始终仅保存在本机；仅在你手动点击分析时，才会发送所选区间摘要至你指定的服务商。</string>
+    <string name="trends_card_title">AI 洞察</string>
+    <string name="trends_range_quarter">近三月</string>
+    <string name="trends_range_year">近一年</string>
+    <string name="trends_range_all">全部</string>
+    <string name="trends_analyzing">分析中，可以先去别的页面…</string>
+    <string name="trends_start_analyze">开始分析</string>
+    <string name="trends_reanalyze">重新分析</string>
+    <string name="trends_cancel_analyze">取消分析</string>
+    <string name="trends_empty_hint">选好区间点上面按钮，把这段时间的聚合记录交给你在设置中配置的 AI 服务商做跨维度深度分析。近三月/近一年更贴近当下；「全部」会结合跨年的长期变化。每个区间各自记住上次结果，切换即可回看。</string>
+    <string name="trends_analyzed_meta">分析于 %1$s%2$s · 覆盖 %3$d 个有记录日</string>
+    <string name="trends_section_recent_patterns">这段时间的规律</string>
+    <string name="trends_section_findings">发现</string>
+    <string name="trends_section_actions">可以试试</string>
+    <string name="trends_section_long_term">多年变化</string>
+    <string name="trends_watch_prefix">继续观察：%1$s</string>
+    <string name="trends_disclaimer">AI 观察仅供参考，不构成医疗建议；持续异常请咨询医生。</string>
+
+    <!-- 今日页 AI 解读卡 (AiTodayCard) -->
+    <string name="today_ai_title">AI 今日解读</string>
+    <string name="today_ai_reanalyze">重新分析</string>
+    <string name="today_ai_setup_prompt">配置 AI 后即可分析今日健康状态，结合昨晚睡眠与近 3–7 天趋势生成每日解读。</string>
+    <string name="today_ai_configure_cta">前往配置</string>
+    <string name="today_ai_analyzing">分析中，可以先去别的页面…</string>
+    <string name="today_ai_cancel">取消</string>
+    <string name="today_ai_analyze_cta">AI 分析今天</string>
+    <string name="today_ai_meta">今天 %1$s 分析 · 参考近 %2$d 天记录</string>
+    <string name="today_ai_section_recent">近几天的走向</string>
+    <string name="today_ai_section_actions">今天可以</string>
+    <string name="today_ai_watch_prefix">留意：%1$s</string>
+    <string name="today_ai_stale_hint">上次解读是 %1$s 的，点一下按今天的睡眠和近几天数据重新看。</string>
+    <string name="today_ai_empty_hint">让 AI 结合昨晚睡眠判断今天的状态，并看看近 3–7 天的短期走向。长期规律在趋势页。</string>
+
+    <!-- 身体电量详情 (BodyBatteryDetailScreen) -->
+    <string name="body_battery_title">身体电量</string>
+    <string name="body_battery_empty">这天暂无身体电量曲线。同步支持身体电量采样的穿戴设备后，有动态采样的日期会在这里显示全天变化。</string>
+    <string name="body_battery_current">当前</string>
+    <string name="body_battery_high">最高</string>
+    <string name="body_battery_low">最低</string>
+    <string name="body_battery_chart_title">全天变化</string>
+    <string name="body_battery_single_point">只有 1 个采样点：%1$d</string>
+
+    <!-- 数据页 (Stats) -->
+    <string name="stats_no_data">无数据</string>
+    <string name="weekday_mon_short">一</string>
+    <string name="weekday_tue_short">二</string>
+    <string name="weekday_wed_short">三</string>
+    <string name="weekday_thu_short">四</string>
+    <string name="weekday_fri_short">五</string>
+    <string name="weekday_sat_short">六</string>
+    <string name="weekday_sun_short">日</string>
+
+    <!-- 当日全量数据 (GarminDataDetailScreen) -->
+    <string name="full_data_title">当日全量数据</string>
+    <string name="full_data_empty_header">这天还没有同步或导入的数据</string>
+    <string name="full_data_archived_only_header">这天已保存 %1$d 类设备归档数据，暂时没有可展示的指标</string>
+    <string name="full_data_count_header">%1$d 类可查看数据</string>
+    <string name="full_data_empty_body">同步或导入后，这里会按日期汇总 Health Connect、穿戴设备直连、Apple 健康导入和手机传感器中的全量记录。</string>
+    <string name="full_data_sleep_title">睡眠</string>
+
+    <!-- 运动详情 (ExerciseDetailScreen) -->
+    <string name="exercise_no_more_details">暂无更多明细。数据源同步活动详情后会自动补充。</string>
+    <string name="exercise_hr_single_point">仅记录 1 个心率采样点：%1$d bpm</string>
+    <string name="exercise_hr_chart_title">心率变化图</string>
+
+    <!-- 记录页 / 生理周期 / 情绪 / 习惯 (Life) -->
+    <string name="cycle_status_menstrual">经期</string>
+    <string name="cycle_status_predicted">预测经期</string>
+    <string name="cycle_status_ovulation">排卵日</string>
+    <string name="cycle_status_fertile">受孕窗口</string>
+    <string name="cycle_status_low_fertility">低受孕概率期</string>
+    <string name="cycle_status_unknown">未知</string>
+    <string name="cycle_non_medical_disclaimer">免责提示：生理周期与受孕窗口推算仅基于历史记录的统计参考，不可作为避孕、备孕或医疗诊断依据；如有异常请咨询专业医生。</string>
+    <string name="mood_journal_title">我的情绪轨迹</string>
+    <string name="mood_journal_back">返回</string>
+    <string name="mood_journal_earlier_header">更早 · 最近 %1$d 天</string>
+    <string name="mood_journal_today">今天</string>
+    <string name="mood_journal_empty_today">还没记录今天的心情，点下面随手记一笔</string>
+    <string name="mood_journal_add_now">＋ 记此刻</string>
+    <string name="mood_journal_empty_day">这天还没记录心情，点下面补记一条</string>
+    <string name="mood_journal_add_past">补记一条</string>
+    <string name="mood_journal_clear_day">清空这天</string>
+    <string name="mood_journal_week_summary">近 7 天记了 %1$d / 7 天 · 共 %2$d 次</string>
+    <string name="mood_journal_week_tip">心情一天可以记好几次——开心、累、烦都随手点一下，越细越能看出规律</string>
+
+    <!-- 账号授权页 (AccountAuthScreen) -->
+    <string name="account_auth_title">账号授权</string>
+    <string name="account_auth_back">返回</string>
+    <string name="account_auth_intro">连接第三方运动 / 健康数据源后，Vita 可在本地汇总同步你的健康记录。登录凭据仅加密保存在本机，不会上传至 Vita 云端。</string>
+    <string name="account_garmin_title">Garmin Connect 佳明直连</string>
+    <string name="account_garmin_desc">支持国际区 (garmin.com) 与国区 (garmin.cn) 独立登录，直接同步步数、距离、卡路里、心率、睡眠、身体电量与运动记录。</string>
+    <string name="account_garmin_region_global">国际区 garmin.com</string>
+    <string name="account_garmin_region_china">国区 garmin.cn</string>
+    <string name="account_garmin_badge_global_connected">国际区已连接</string>
+    <string name="account_garmin_badge_china_connected">国区已连接</string>
+    <string name="account_garmin_badge_not_connected">未登录</string>
+    <string name="account_garmin_connected">已登录</string>
+    <string name="account_garmin_disconnected">未登录</string>
+    <string name="account_garmin_email_label">Garmin 账号</string>
+    <string name="account_garmin_password_label">Garmin 密码</string>
+    <string name="account_garmin_mfa_label">验证码</string>
+    <string name="account_garmin_mfa_method">验证码方式：%1$s</string>
+    <string name="account_garmin_login">登录</string>
+    <string name="account_garmin_submit_mfa">提交验证码</string>
+    <string name="account_garmin_logout">退出登录</string>
+    <string name="account_garmin_sync">同步数据</string>
+    <string name="account_garmin_stop">停止</string>
+    <string name="account_garmin_sync_incremental">增量同步</string>
+    <string name="account_garmin_sync_done_hint">最近一次已有日汇总写入/更新，可到统计页日历查看具体日期。</string>
+    <string name="account_other_brands_section">其他品牌手表与手机</string>
+    <string name="account_hc_guide_title">通过 Health Connect 同步多品牌设备</string>
+    <string name="account_hc_guide_brands">三星 Galaxy Watch / 小米手环与手表 / Fitbit / Pixel Watch / Google Fit 等</string>
+    <string name="account_hc_guide_body">Android 生态的主流手表与运动 App 均支持写入系统级 Health Connect。你无需在此重复输入第三方账号密码：</string>
+    <string name="account_hc_guide_step_1">1. 在对应品牌 App（如 Samsung Health、小米运动健康、Fitbit）的设置中开启「同步到 Health Connect」。</string>
+    <string name="account_hc_guide_step_2">2. 返回 Vita 的「设置 → Health Connect」授予读取权限，即可自动汇总步数、心率、睡眠与运动记录。</string>
+</resources>

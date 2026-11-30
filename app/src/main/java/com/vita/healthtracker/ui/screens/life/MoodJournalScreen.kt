@@ -44,6 +44,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,10 +53,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vita.healthtracker.R
 import com.vita.healthtracker.data.local.entity.WeatherEntry
 import com.vita.healthtracker.domain.Mood
 import com.vita.healthtracker.domain.MoodCatalog
@@ -103,7 +109,15 @@ private sealed interface CustomMoodTarget {
 fun MoodJournalScreen(onBack: () -> Unit) {
     val vm = vitaViewModel<LifeViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
-    val today = remember { LocalDate.now() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) vm.refreshToday()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val today = state.today
     val days = remember(today) { (0 until MOOD_HISTORY_DAYS).map { today.minusDays(it.toLong()) } }
 
     var editTarget by remember { mutableStateOf<MoodEditTarget?>(null) }
@@ -113,10 +127,13 @@ fun MoodJournalScreen(onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("我的情绪轨迹") },
+                title = { Text(stringResource(R.string.mood_journal_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.mood_journal_back),
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -141,7 +158,7 @@ fun MoodJournalScreen(onBack: () -> Unit) {
             }
             item {
                 Text(
-                    "更早 · 最近 $MOOD_HISTORY_DAYS 天",
+                    stringResource(R.string.mood_journal_earlier_header, MOOD_HISTORY_DAYS),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.SemiBold,
@@ -246,13 +263,13 @@ private fun MoodWeekSummary(week: List<LocalDate>, moodDaily: Map<String, MoodDa
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            "近 7 天记了 $logged / 7 天 · 共 $moments 次",
+            stringResource(R.string.mood_journal_week_summary, logged, moments),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.SemiBold,
         )
         Text(
-            "心情一天可以记好几次——开心、累、烦都随手点一下，越细越能看出规律",
+            stringResource(R.string.mood_journal_week_tip),
             style = MaterialTheme.typography.bodySmall,
             color = VitaOnSurfaceMuted,
         )
@@ -298,7 +315,7 @@ private fun TodayMomentsCard(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "今天",
+                stringResource(R.string.mood_journal_today),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold,
@@ -308,7 +325,7 @@ private fun TodayMomentsCard(
         }
         if (daily == null || daily.moments.isEmpty()) {
             Text(
-                "还没记录今天的心情，点下面随手记一笔",
+                stringResource(R.string.mood_journal_empty_today),
                 style = MaterialTheme.typography.bodySmall,
                 color = VitaOnSurfaceMuted,
             )
@@ -329,7 +346,7 @@ private fun TodayMomentsCard(
                 )
             }
         }
-        AddMomentButton(text = "＋ 记此刻", onClick = onAdd)
+        AddMomentButton(text = stringResource(R.string.mood_journal_add_now), onClick = onAdd)
     }
 }
 
@@ -477,9 +494,11 @@ private fun MoodDayEditorSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
     ) {
+        // B-M8: 添加 verticalScroll，避免当天记录 8+ 条情绪时把底部按钮顶出屏幕。
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -496,7 +515,7 @@ private fun MoodDayEditorSheet(
             }
             if (moments.isEmpty()) {
                 Text(
-                    "这天还没记录心情，点下面补记一条",
+                    stringResource(R.string.mood_journal_empty_day),
                     style = MaterialTheme.typography.bodySmall,
                     color = VitaOnSurfaceMuted,
                 )
@@ -505,10 +524,10 @@ private fun MoodDayEditorSheet(
                     MomentRow(moment = moment, onClick = { onEditMoment(moment) })
                 }
             }
-            AddMomentButton(text = "补记一条", onClick = onAddMoment)
+            AddMomentButton(text = stringResource(R.string.mood_journal_add_past), onClick = onAddMoment)
             if (moments.isNotEmpty()) {
                 TextButton(onClick = onClearDay) {
-                    Text("清空这天", color = VitaOnSurfaceMuted)
+                    Text(stringResource(R.string.mood_journal_clear_day), color = VitaOnSurfaceMuted)
                 }
             }
         }

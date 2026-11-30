@@ -16,6 +16,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,14 +24,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.vita.healthtracker.R
 import com.vita.healthtracker.data.ai.AiInsight
 import com.vita.healthtracker.data.ai.AiInsightItem
 import com.vita.healthtracker.data.ai.AiInsightManager
 import com.vita.healthtracker.ui.theme.VitaActive
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -41,15 +43,17 @@ fun aiInsightDate(insight: AiInsight): LocalDate =
     Instant.ofEpochMilli(insight.analyzedAtEpochMs).atZone(ZoneId.systemDefault()).toLocalDate()
 
 /**
- * AI 今日解读卡: 结合昨晚睡眠判断今天的状态 + 近 3-7 天短期趋势 (长期规律归趋势页)。
- * 结果是今天的 → 全文平铺 (今日状态 → 近几天走向 → 今天可以 → 留意), 顶部小按钮可重新分析;
- * 没结果/结果过期 → 一句说明 + 全宽按钮。零折叠, 所有内容直接可见。
+ * AI 今日解读卡：结合昨晚睡眠判断今天的状态 + 近 3-7 天短期趋势 (长期规律归趋势页)。
+ * 未配置 AI 时展示引导入口；运行中始终展示进度与取消按钮（包括重新分析已有解读时）。
  */
 @Composable
 fun AiTodayCard(
     insight: AiInsight?,
     status: AiInsightManager.Status,
+    isAiConfigured: Boolean,
     onAnalyze: () -> Unit,
+    onCancel: () -> Unit,
+    onConfigureAi: () -> Unit,
 ) {
     val running = status is AiInsightManager.Status.Running
     val fresh = insight != null && aiInsightDate(insight) == LocalDate.now()
@@ -67,13 +71,68 @@ fun AiTodayCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "AI 今日解读",
+                    text = stringResource(R.string.today_ai_title),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = VitaActive,
                     modifier = Modifier.weight(1f),
                 )
-                if (fresh && !running) {
-                    TextButton(onClick = onAnalyze) { Text("重新分析", color = VitaOnSurfaceMuted) }
+                if (isAiConfigured && fresh && !running) {
+                    TextButton(onClick = onAnalyze) {
+                        Text(
+                            text = stringResource(R.string.today_ai_reanalyze),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            if (!isAiConfigured && !running) {
+                Text(
+                    text = stringResource(R.string.today_ai_setup_prompt),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedButton(
+                    onClick = onConfigureAi,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = stringResource(R.string.today_ai_configure_cta),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                return@Column
+            }
+
+            if (running) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            color = VitaActive.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(12.dp),
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = VitaActive,
+                    )
+                    Text(
+                        text = stringResource(R.string.today_ai_analyzing),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onCancel) {
+                        Text(
+                            text = stringResource(R.string.today_ai_cancel),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
             }
 
@@ -85,62 +144,58 @@ fun AiTodayCard(
                 )
             }
 
-            if (fresh && insight != null) {
+            if (fresh) {
                 val hhmm = remember { DateTimeFormatter.ofPattern("HH:mm") }
                 val time = remember(insight.analyzedAtEpochMs) {
                     Instant.ofEpochMilli(insight.analyzedAtEpochMs)
                         .atZone(ZoneId.systemDefault()).toLocalTime().format(hhmm)
                 }
                 Text(
-                    text = "今天 $time 分析 · 参考近 ${insight.daysCovered} 天记录",
+                    text = stringResource(R.string.today_ai_meta, time, insight.daysCovered),
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = insight.overall,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                AiTodaySection(title = "近几天的走向", items = insight.recentPatterns)
-                AiTodaySection(title = "今天可以", items = insight.actions)
+                AiTodaySection(
+                    title = stringResource(R.string.today_ai_section_recent),
+                    items = insight.recentPatterns,
+                )
+                AiTodaySection(
+                    title = stringResource(R.string.today_ai_section_actions),
+                    items = insight.actions,
+                )
                 insight.watch.forEach { line ->
                     Text(
-                        text = "留意：$line",
+                        text = stringResource(R.string.today_ai_watch_prefix, line),
                         style = MaterialTheme.typography.bodySmall,
-                        color = VitaOnSurfaceMuted,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-            } else {
+            } else if (!running) {
                 Text(
                     text = if (insight != null) {
                         val fmt = remember { DateTimeFormatter.ofPattern("M月d日") }
-                        "上次解读是 ${aiInsightDate(insight).format(fmt)} 的，点一下按今天的睡眠和近几天数据重新看。"
+                        stringResource(R.string.today_ai_stale_hint, aiInsightDate(insight).format(fmt))
                     } else {
-                        "让 AI 结合昨晚睡眠判断今天的状态，并看看近 3-7 天的短期走向。长期规律在趋势页。"
+                        stringResource(R.string.today_ai_empty_hint)
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Button(
                     onClick = onAnalyze,
-                    enabled = !running,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = VitaActive.copy(alpha = 0.9f),
                         contentColor = Color(0xFF1A1205),
-                        disabledContainerColor = VitaActive.copy(alpha = 0.25f),
                     ),
                 ) {
-                    if (running) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = VitaActive,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                    }
                     Text(
-                        text = if (running) "分析中，可以先去别的页面…" else "AI 分析今天",
+                        text = stringResource(R.string.today_ai_analyze_cta),
                         fontWeight = FontWeight.SemiBold,
                     )
                 }

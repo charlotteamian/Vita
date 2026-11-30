@@ -4,33 +4,31 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vita.healthtracker.data.local.entity.SleepSession
 import com.vita.healthtracker.data.repository.HealthRepository
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 
 data class SleepDetailUiState(
     val sleeps: List<SleepSession> = emptyList(),
 )
 
 class SleepDetailViewModel(
-    private val healthRepo: HealthRepository
+    healthRepo: HealthRepository,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(SleepDetailUiState())
-    val state: StateFlow<SleepDetailUiState> = _state
-
-    init {
-        viewModelScope.launch {
-            val from = LocalDate.of(2010, 1, 1).atStartOfDay(ZoneId.systemDefault()).toInstant()
-            val to = Instant.now()
-            healthRepo.sleepRange(from, to).collect { sleeps ->
-                _state.value = SleepDetailUiState(sleeps.sortedByDescending { it.startEpochMs })
-            }
-        }
-    }
+    // B-H10: 使用开放上界 (Long.MAX_VALUE) 替代冻结的 Instant.now()，新同步的睡眠会立即出现而无需重启应用。
+    val state: StateFlow<SleepDetailUiState> = healthRepo.sleepRange(
+        from = LocalDate.of(2010, 1, 1).atStartOfDay(ZoneId.systemDefault()).toInstant(),
+        to = Instant.ofEpochMilli(Long.MAX_VALUE),
+    ).map { sleeps ->
+        SleepDetailUiState(sleeps.sortedByDescending { it.startEpochMs })
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = SleepDetailUiState(),
+    )
 }

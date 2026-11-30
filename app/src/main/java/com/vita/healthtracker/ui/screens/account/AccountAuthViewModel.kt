@@ -33,8 +33,8 @@ data class AccountAuthUiState(
 )
 
 /**
- * 「账号授权」页的状态/动作。当前只接了佳明(Garmin)直连;
- * 以后接三星 / 小米 / Fitbit 时, 在这里加对应的 login/sync 方法即可。
+ * 「账号授权」页的状态与动作：支持 Garmin 国际区 / 国区直连登录同步以及 Apple 健康导出包导入；
+ * 其他品牌手表与手机通过系统 Health Connect 接入。
  */
 class AccountAuthViewModel(
     private val garminAuthClient: GarminAuthClient,

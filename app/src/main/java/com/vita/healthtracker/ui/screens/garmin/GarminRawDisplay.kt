@@ -5,7 +5,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.OffsetDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import org.json.JSONArray
 import org.json.JSONObject
@@ -284,65 +286,143 @@ object GarminRawDisplay {
         else -> null
     }
 
-    private fun timeHour(item: Any?, date: LocalDate): Double? = when (item) {
-        is JSONArray -> item.opt(0).toHourOfDay(date)
-        is JSONObject -> {
-            val candidates = listOf(
-                "timestamp",
-                "startTimestampGMT",
-                "startTimeGMT",
-                "startTimeLocal",
-                "startGMT",
-                "startTime",
-                "time",
-                "localTimestamp",
-            )
-            candidates.firstNotNullOfOrNull { key -> item.opt(key).toHourOfDay(date) }
-        }
+    private fun timeHour(
+        item: Any?,
+        date: LocalDate,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Double? = extractHourOfDay(item, date, zone)
+
+    /**
+     * B-M3: 优先读取 *Local 本地时间键；对 *GMT / *UTC 键按 ZoneOffset.UTC 解析后再换算至本地时区，
+     * 避免将无 Z 后缀的 GMT 字符串误当作本地时间导致曲线整体偏移。
+     */
+    internal fun extractHourOfDay(
+        item: Any?,
+        date: LocalDate,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Double? = when (item) {
+        is JSONArray -> item.opt(0).toHourOfDay(date, isUtcKey = true, zone = zone)
+        is JSONObject -> extractHourFromTimestampFields(
+            lookup = { key -> item.opt(key) },
+            date = date,
+            zone = zone,
+        )
         else -> null
     }
 
-    private fun Any?.toHourOfDay(date: LocalDate): Double? = when (this) {
+    internal fun extractHourFromTimestampFields(
+        lookup: (String) -> Any?,
+        date: LocalDate,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Double? {
+        val localCandidates = listOf(
+            "startTimeLocal",
+            "startTimestampLocal",
+        )
+        val utcCandidates = listOf(
+            "startTimeGMT",
+            "startGMT",
+            "startTimestampGMT",
+            "startTimeUTC",
+            "startUTC",
+            "timestamp",
+        )
+        val fallbackCandidates = listOf(
+            "startTime",
+            "time",
+            "localTimestamp",
+        )
+        return localCandidates.firstNotNullOfOrNull { key ->
+            lookup(key).toHourOfDay(date, isUtcKey = false, zone = zone)
+        } ?: utcCandidates.firstNotNullOfOrNull { key ->
+            lookup(key).toHourOfDay(date, isUtcKey = true, zone = zone)
+        } ?: fallbackCandidates.firstNotNullOfOrNull { key ->
+            val utc = key.contains("gmt", ignoreCase = true) || key.contains("utc", ignoreCase = true)
+            lookup(key).toHourOfDay(date, isUtcKey = utc, zone = zone)
+        }
+    }
+
+    private fun Any?.toHourOfDay(
+        date: LocalDate,
+        isUtcKey: Boolean,
+        zone: ZoneId,
+    ): Double? = when (this) {
         is Number -> {
             val value = toDouble()
             when {
-                value > 1_000_000_000_000.0 -> Instant.ofEpochMilli(value.toLong()).toLocalHour()
-                value > 1_000_000_000.0 -> Instant.ofEpochMilli((value * 1000.0).toLong()).toLocalHour()
+                value > 1_000_000_000_000.0 -> Instant.ofEpochMilli(value.toLong()).toLocalHour(zone)
+                value > 1_000_000_000.0 -> Instant.ofEpochMilli((value * 1000.0).toLong()).toLocalHour(zone)
                 value in 60_000.0..86_400_000.0 -> value / 3_600_000.0
                 else -> null
             }
         }
-        is String -> parseHourOfDay(trim(), date)
+        is String -> parseHourOfDay(trim(), date, isUtcKey, zone)
         else -> null
     }?.coerceIn(0.0, 24.0)
 
-    private fun parseHourOfDay(text: String, date: LocalDate): Double? {
+    private fun parseHourOfDay(
+        text: String,
+        date: LocalDate,
+        isUtcKey: Boolean,
+        zone: ZoneId,
+    ): Double? {
         if (text.isBlank()) return null
-        runCatching { Instant.parse(text).toLocalHour() }.getOrNull()?.let { return it }
+        val sourceZone = if (isUtcKey || text.endsWith("Z", ignoreCase = true)) ZoneOffset.UTC else zone
+
+        // 1. 显式带 Z 或 ±HH:MM 时区偏移的时间戳，按真实瞬间换算到目标本地时区
+        runCatching { Instant.parse(text).toLocalHour(zone) }.getOrNull()?.let { return it }
+        runCatching { OffsetDateTime.parse(text).atZoneSameInstant(zone).toLocalTime().toHourFraction() }
+            .getOrNull()
+            ?.let { return it }
+
+        val cleaned = text.substringBefore(".").removeSuffix("Z").removeSuffix("z")
+        // 2. ISO 本地日期时间 (yyyy-MM-ddTHH:mm:ss)
         runCatching {
-            LocalDateTime.parse(text.substringBefore(".").replace("Z", ""))
-                .atZone(ZoneId.systemDefault())
-                .toInstant()
-                .toLocalHour()
+            LocalDateTime.parse(cleaned)
+                .atZone(sourceZone)
+                .withZoneSameInstant(zone)
+                .toLocalTime()
+                .toHourFraction()
         }.getOrNull()?.let { return it }
+
+        // 3. 空格分隔日期时间 (yyyy-MM-dd HH:mm:ss)
         runCatching {
-            LocalDateTime.parse(text.substringBefore("."), DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
-                .atZone(ZoneId.systemDefault())
-                .toInstant()
-                .toLocalHour()
+            LocalDateTime.parse(cleaned, DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+                .atZone(sourceZone)
+                .withZoneSameInstant(zone)
+                .toLocalTime()
+                .toHourFraction()
         }.getOrNull()?.let { return it }
-        runCatching { LocalTime.parse(text.substringBefore(".")) }.getOrNull()?.let {
-            return it.hour + it.minute / 60.0 + it.second / 3600.0
+
+        // 4. 纯时间 (HH:mm:ss / HH:mm)
+        runCatching { LocalTime.parse(cleaned) }.getOrNull()?.let { localTime ->
+            return if (isUtcKey) {
+                LocalDateTime.of(date, localTime)
+                    .atZone(ZoneOffset.UTC)
+                    .withZoneSameInstant(zone)
+                    .toLocalTime()
+                    .toHourFraction()
+            } else {
+                localTime.toHourFraction()
+            }
         }
+
+        // 5. 兜底末尾 HH:mm:ss
         return runCatching {
-            LocalDateTime.of(date, LocalTime.parse(text.takeLast(8))).atZone(ZoneId.systemDefault()).toInstant().toLocalHour()
+            val parsedTime = LocalTime.parse(cleaned.takeLast(8))
+            LocalDateTime.of(date, parsedTime)
+                .atZone(sourceZone)
+                .withZoneSameInstant(zone)
+                .toLocalTime()
+                .toHourFraction()
         }.getOrNull()
     }
 
-    private fun Instant.toLocalHour(): Double {
-        val time = atZone(ZoneId.systemDefault()).toLocalTime()
-        return time.hour + time.minute / 60.0 + time.second / 3600.0
-    }
+    private fun Instant.toLocalHour(zone: ZoneId): Double =
+        atZone(zone).toLocalTime().toHourFraction()
+
+    private fun LocalTime.toHourFraction(): Double =
+        hour + minute / 60.0 + second / 3600.0
 
     private fun firstNumber(json: JSONObject, vararg keys: String): Double? {
         for (key in keys) {

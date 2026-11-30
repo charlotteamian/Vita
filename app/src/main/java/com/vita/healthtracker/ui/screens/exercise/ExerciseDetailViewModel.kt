@@ -8,7 +8,7 @@ import com.vita.healthtracker.data.local.entity.ExerciseSession
 import com.vita.healthtracker.data.local.entity.HeartRateSample
 import com.vita.healthtracker.data.repository.HealthRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,10 +16,12 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class ExerciseDetailUiState(
     val exercise: ExerciseSession? = null,
-    val heartRates: List<HeartRateSample> = emptyList()
+    val heartRates: List<HeartRateSample> = emptyList(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -55,14 +57,26 @@ class ExerciseDetailViewModel(
     fun updateUserFields(title: String?, category: String?, note: String?) {
         val id = _exerciseId.value ?: return
         viewModelScope.launch {
-            healthRepository.updateExerciseUserFields(id, title, category, note)
+            withContext(NonCancellable) {
+                healthRepository.updateExerciseUserFields(id, title, category, note)
+            }
+        }
+    }
+
+    /** B-H9: 挂起等待软删除落库完成（并在 NonCancellable 中执行），防止退出页面时协程被取消导致删除失败。 */
+    suspend fun deleteExerciseAndWait() {
+        val id = _exerciseId.value ?: return
+        withContext(NonCancellable) {
+            healthRepository.deleteExercise(id)
         }
     }
 
     fun deleteExercise() {
         val id = _exerciseId.value ?: return
         viewModelScope.launch {
-            healthRepository.deleteExercise(id)
+            withContext(NonCancellable) {
+                healthRepository.deleteExercise(id)
+            }
         }
     }
 }

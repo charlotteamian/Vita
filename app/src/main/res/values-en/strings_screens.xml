@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AI Privacy Consent Dialog (S-H5) -->
+    <string name="ai_consent_title">AI Health Analysis Disclosure</string>
+    <string name="ai_consent_intro">Before running AI analysis, please review what data is sent and how it is used:</string>
+    <string name="ai_consent_bullet_data">• Data included: aggregated health summaries for the selected range (steps, heart rate, HRV, stress), sleep and workout statistics, mood notes, and optional menstrual cycle records (only when Cycle Tracking is enabled in Settings). Raw sensor waveforms, Garmin raw JSON, and workout free-text notes are excluded.</string>
+    <string name="ai_consent_bullet_channel">• Direct transmission: data is sent over HTTPS directly from your device to the AI provider you configured in Settings, with no Vita relay server.</string>
+    <string name="ai_consent_bullet_medical">• Not medical advice: AI insights are for personal wellness reference only and do not constitute medical diagnosis or treatment advice.</string>
+    <string name="ai_consent_agree">Agree &amp; Continue</string>
+    <string name="ai_consent_cancel">Cancel</string>
+
+    <!-- Trends Screen -->
+    <string name="trends_setup_title">Configure AI to Unlock Trend Insights</string>
+    <string name="trends_setup_desc">Trends relies on AI to synthesize multi-period sleep, heart rate, workout, mood, and habit patterns. Configure an AI API key in Settings before generating trend insights here.</string>
+    <string name="trends_setup_step_1_title">1. Set up an AI provider in Settings</string>
+    <string name="trends_setup_step_1_body">Go to Settings → AI Analysis, pick a provider, and enter your own HTTPS API key (stored encrypted on this device).</string>
+    <string name="trends_setup_step_2_title">2. Return here for multi-period insights</string>
+    <string name="trends_setup_step_2_body">Come back to Trends, choose 3 Months, 1 Year, or All Time, and generate cross-dimensional AI insights on demand.</string>
+    <string name="trends_setup_cta">Configure AI in Settings</string>
+    <string name="trends_setup_privacy_note">Your health records stay on your device; summaries are only sent to your chosen provider when you manually tap Analyze.</string>
+    <string name="trends_card_title">AI Insights</string>
+    <string name="trends_range_quarter">3 Months</string>
+    <string name="trends_range_year">1 Year</string>
+    <string name="trends_range_all">All Time</string>
+    <string name="trends_analyzing">Analyzing… feel free to browse other tabs</string>
+    <string name="trends_start_analyze">Start Analysis</string>
+    <string name="trends_reanalyze">Re-analyze</string>
+    <string name="trends_cancel_analyze">Cancel Analysis</string>
+    <string name="trends_empty_hint">Select a range and tap Analyze to send aggregated summaries to the AI provider configured in Settings. 3 Months and 1 Year focus on recent patterns; All Time adds multi-year shifts. Each range caches its latest result separately.</string>
+    <string name="trends_analyzed_meta">Analyzed %1$s%2$s · %3$d tracked days</string>
+    <string name="trends_section_recent_patterns">Recent Patterns</string>
+    <string name="trends_section_findings">Key Findings</string>
+    <string name="trends_section_actions">Things to Try</string>
+    <string name="trends_section_long_term">Multi-Year Trends</string>
+    <string name="trends_watch_prefix">Keep an eye on: %1$s</string>
+    <string name="trends_disclaimer">AI observations are for wellness reference only and are not medical advice. Consult a doctor for persistent anomalies.</string>
+
+    <!-- Today AI Card -->
+    <string name="today_ai_title">AI Daily Briefing</string>
+    <string name="today_ai_reanalyze">Re-analyze</string>
+    <string name="today_ai_setup_prompt">Configure AI to analyze your daily readiness using last night\'s sleep and recent 3–7 day trends.</string>
+    <string name="today_ai_configure_cta">Configure AI</string>
+    <string name="today_ai_analyzing">Analyzing… feel free to browse other tabs</string>
+    <string name="today_ai_cancel">Cancel</string>
+    <string name="today_ai_analyze_cta">Analyze Today with AI</string>
+    <string name="today_ai_meta">Today %1$s · based on last %2$d days</string>
+    <string name="today_ai_section_recent">Recent Trajectory</string>
+    <string name="today_ai_section_actions">Ideas for Today</string>
+    <string name="today_ai_watch_prefix">Watch: %1$s</string>
+    <string name="today_ai_stale_hint">Last briefing was from %1$s. Tap below to refresh with last night\'s sleep and recent data.</string>
+    <string name="today_ai_empty_hint">Let AI assess today\'s state from last night\'s sleep and recent 3–7 day trends. Long-term trends live in the Trends tab.</string>
+
+    <!-- Body Battery Detail Screen -->
+    <string name="body_battery_title">Body Battery</string>
+    <string name="body_battery_empty">No Body Battery curve for this day yet. Sync a wearable that records Body Battery samples to view intraday changes here.</string>
+    <string name="body_battery_current">Latest</string>
+    <string name="body_battery_high">High</string>
+    <string name="body_battery_low">Low</string>
+    <string name="body_battery_chart_title">All-Day Curve</string>
+    <string name="body_battery_single_point">Only 1 sample recorded: %1$d</string>
+
+    <!-- Stats Screen -->
+    <string name="stats_no_data">No data</string>
+    <string name="weekday_mon_short">Mon</string>
+    <string name="weekday_tue_short">Tue</string>
+    <string name="weekday_wed_short">Wed</string>
+    <string name="weekday_thu_short">Thu</string>
+    <string name="weekday_fri_short">Fri</string>
+    <string name="weekday_sat_short">Sat</string>
+    <string name="weekday_sun_short">Sun</string>
+
+    <!-- Full Daily Data Screen -->
+    <string name="full_data_title">Full Daily Data</string>
+    <string name="full_data_empty_header">No synced or imported data for this day</string>
+    <string name="full_data_archived_only_header">%1$d archived device categories saved, but no displayable metrics yet</string>
+    <string name="full_data_count_header">%1$d data categories available</string>
+    <string name="full_data_empty_body">After syncing or importing, this screen aggregates daily records from Health Connect, direct watch sync, Apple Health imports, and phone sensors.</string>
+    <string name="full_data_sleep_title">Sleep</string>
+
+    <!-- Exercise Detail Screen -->
+    <string name="exercise_no_more_details">No additional details yet. Details will appear automatically once your data source syncs activity summaries.</string>
+    <string name="exercise_hr_single_point">Only 1 heart rate sample recorded: %1$d bpm</string>
+    <string name="exercise_hr_chart_title">Heart Rate Curve</string>
+
+    <!-- Life / Cycle / Mood / Habit -->
+    <string name="cycle_status_menstrual">Menstrual</string>
+    <string name="cycle_status_predicted">Predicted Period</string>
+    <string name="cycle_status_ovulation">Ovulation Estimate</string>
+    <string name="cycle_status_fertile">Fertile Window</string>
+    <string name="cycle_status_low_fertility">Lower-Fertility Window</string>
+    <string name="cycle_status_unknown">Unknown</string>
+    <string name="cycle_non_medical_disclaimer">Disclaimer: Cycle and fertility window estimates are statistical references based solely on logged history. Do not use them for contraception, conception planning, or medical diagnosis. Consult a healthcare professional for medical advice.</string>
+    <string name="mood_journal_title">My Mood Journal</string>
+    <string name="mood_journal_back">Back</string>
+    <string name="mood_journal_earlier_header">Earlier · Last %1$d Days</string>
+    <string name="mood_journal_today">Today</string>
+    <string name="mood_journal_empty_today">No mood logged today yet — tap below to add a moment</string>
+    <string name="mood_journal_add_now">+ Log Now</string>
+    <string name="mood_journal_empty_day">No mood logged for this day yet — tap below to add one</string>
+    <string name="mood_journal_add_past">Add Entry</string>
+    <string name="mood_journal_clear_day">Clear Day</string>
+    <string name="mood_journal_week_summary">Logged %1$d / 7 days · %2$d moments</string>
+    <string name="mood_journal_week_tip">Log your mood as often as you like throughout the day to spot patterns over time</string>
+
+    <!-- Account Auth Screen -->
+    <string name="account_auth_title">Account Authorization</string>
+    <string name="account_auth_back">Back</string>
+    <string name="account_auth_intro">Connect third-party fitness and health sources so Vita can sync records locally. Credentials are encrypted on this device only and never uploaded to Vita servers.</string>
+    <string name="account_garmin_title">Garmin Connect Direct Sync</string>
+    <string name="account_garmin_desc">Supports independent sign-in for Global (garmin.com) and China (garmin.cn) regions to sync steps, distance, calories, heart rate, sleep, Body Battery, and workouts.</string>
+    <string name="account_garmin_region_global">Global (garmin.com)</string>
+    <string name="account_garmin_region_china">China (garmin.cn)</string>
+    <string name="account_garmin_badge_global_connected">Global Connected</string>
+    <string name="account_garmin_badge_china_connected">China Connected</string>
+    <string name="account_garmin_badge_not_connected">Not signed in</string>
+    <string name="account_garmin_connected">Signed in</string>
+    <string name="account_garmin_disconnected">Not signed in</string>
+    <string name="account_garmin_email_label">Garmin Account</string>
+    <string name="account_garmin_password_label">Garmin Password</string>
+    <string name="account_garmin_mfa_label">Verification Code</string>
+    <string name="account_garmin_mfa_method">Verification method: %1$s</string>
+    <string name="account_garmin_login">Sign In</string>
+    <string name="account_garmin_submit_mfa">Submit Code</string>
+    <string name="account_garmin_logout">Sign Out</string>
+    <string name="account_garmin_sync">Sync Data</string>
+    <string name="account_garmin_stop">Stop</string>
+    <string name="account_garmin_sync_incremental">Incremental Sync</string>
+    <string name="account_garmin_sync_done_hint">Daily summaries were updated in the latest sync. Check the Data tab calendar for details.</string>
+    <string name="account_other_brands_section">Other Watches &amp; Phones</string>
+    <string name="account_hc_guide_title">Sync Other Brands via Health Connect</string>
+    <string name="account_hc_guide_brands">Samsung Galaxy Watch / Xiaomi / Fitbit / Pixel Watch / Google Fit, etc.</string>
+    <string name="account_hc_guide_body">Most Android watches and fitness apps sync natively with Android Health Connect, so you don\'t need to enter third-party passwords here:</string>
+    <string name="account_hc_guide_step_1">1. Open your watch\'s companion app (e.g., Samsung Health, Mi Fitness, Fitbit) and enable syncing to Health Connect.</string>
+    <string name="account_hc_guide_step_2">2. Open Settings → Health Connect in Vita and grant read permissions to automatically sync steps, heart rate, sleep, and workouts.</string>
+</resources>

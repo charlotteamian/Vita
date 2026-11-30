@@ -2,9 +2,9 @@ package com.vita.healthtracker.ui.screens.life
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.vita.healthtracker.data.local.entity.CycleEntry
 import com.vita.healthtracker.data.local.entity.HabitCheckIn
 import com.vita.healthtracker.data.local.entity.HabitDefinition
-import com.vita.healthtracker.data.local.entity.CycleEntry
 import com.vita.healthtracker.data.local.entity.MoodEntry
 import com.vita.healthtracker.data.local.entity.WeatherEntry
 import com.vita.healthtracker.data.repository.CycleRepository
@@ -14,8 +14,8 @@ import com.vita.healthtracker.data.repository.WeatherRepository
 import com.vita.healthtracker.domain.BayesianCycleModel
 import com.vita.healthtracker.domain.CycleLogLogic
 import com.vita.healthtracker.domain.CyclePeriod
-import com.vita.healthtracker.domain.CycleRecordType
 import com.vita.healthtracker.domain.CyclePrediction
+import com.vita.healthtracker.domain.CycleRecordType
 import com.vita.healthtracker.domain.DayStatus
 import com.vita.healthtracker.domain.HabitStreakCalculator
 import com.vita.healthtracker.domain.Mood
@@ -26,13 +26,17 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class LifeUiState(
+    val today: LocalDate = LocalDate.now(),
     val entries: List<CycleEntry> = emptyList(),
     val cyclePeriods: List<CyclePeriod> = emptyList(),
     val spottingEntries: List<CycleEntry> = emptyList(),
@@ -52,6 +56,7 @@ data class LifeUiState(
     val todayPeriodDay: Int? = null,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class LifeViewModel(
     private val cycleRepo: CycleRepository,
     private val habitRepo: HabitRepository,
@@ -59,23 +64,49 @@ class LifeViewModel(
     private val weatherRepo: WeatherRepository,
 ) : ViewModel() {
 
-    val state: StateFlow<LifeUiState> = run {
-        val zone = ZoneId.systemDefault()
-        val today = LocalDate.now()
+    // B-H10: 响应式维护 today，配合 ON_RESUME 调用 refreshToday()，避免跨午夜或新同步后日期冻结。
+    private val _today = MutableStateFlow(LocalDate.now())
 
+    fun refreshToday() {
+        val current = LocalDate.now()
+        if (_today.value != current) {
+            _today.value = current
+        }
+    }
+
+    val state: StateFlow<LifeUiState> = _today.flatMapLatest { today ->
+        val zone = ZoneId.systemDefault()
+        // B-H10 + B-M9: 使用开放上界 MAX_DATE 并显式订阅 moodRepo.customMoodsFlow，
+        // 既避免跨午夜截断新记录，也消除冷启动自定义情绪与 MoodCatalog 的竞态。
         val journal = combine(
-            moodRepo.observeRange(today.minusDays(370), today),
+            moodRepo.observeRange(today.minusDays(370), MAX_DATE),
+            moodRepo.customMoodsFlow,
             moodRepo.observeActiveCustomMoods(),
-            weatherRepo.observeRange(today.minusDays(370), today),
-        ) { moods, customMoods, weather -> JournalData(moods, customMoods, weather) }
+            weatherRepo.observeRange(today.minusDays(370), MAX_DATE),
+        ) { moods, allCustomMoods, activeCustomMoods, weather ->
+            val resolvedCustomMoods = if (activeCustomMoods.isNotEmpty()) {
+                activeCustomMoods
+            } else {
+                allCustomMoods.filterNot { it.isArchived }.map { cm ->
+                    Mood(
+                        id = cm.id,
+                        label = cm.label,
+                        colorHex = cm.colorHex,
+                        shape = runCatching { MoodShape.valueOf(cm.shape) }.getOrDefault(MoodShape.CIRCLE),
+                        isCustom = true,
+                    )
+                }
+            }
+            JournalData(moods, resolvedCustomMoods, weather)
+        }
         val base = combine(
             cycleRepo.observeAll(),
             journal,
         ) { entries, journalData ->
             val periods = CycleLogLogic.groupIntoPeriods(entries)
-            // 预测直接由当前 entries 派生, 与列表保证一致 (不再用单独的 StateFlow 手动刷新)。
-            val overview = cycleOverview(periods)
+            val overview = cycleOverview(periods, today)
             LifeUiState(
+                today = today,
                 entries = entries,
                 cyclePeriods = periods,
                 spottingEntries = CycleLogLogic.spottingEntries(entries),
@@ -92,7 +123,7 @@ class LifeViewModel(
         combine(
             base,
             habitRepo.observeActiveHabits(),
-            habitRepo.observeCheckIns(today.minusDays(364), today),
+            habitRepo.observeCheckIns(today.minusDays(364), MAX_DATE),
         ) { baseState, habits, checkIns ->
             val currentStreak = habits.maxOfOrNull { habit ->
                 HabitStreakCalculator.currentStreak(checkIns, today, habit.id)
@@ -106,8 +137,8 @@ class LifeViewModel(
                 habitCurrentStreakDays = currentStreak,
                 habitLongestStreakDays = longestStreak,
             )
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LifeUiState())
-    }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LifeUiState())
 
     init {
         viewModelScope.launch { cycleRepo.syncFromHealthConnect() }
@@ -127,15 +158,19 @@ class LifeViewModel(
             var current = startDate
             while (!current.isAfter(endDate)) {
                 val mark = recordType == CycleRecordType.PERIOD && isStart && current == startDate
-                cycleRepo.upsert(
-                    CycleLogLogic.buildEntry(
-                        date = current,
-                        recordType = recordType,
-                        flow = flow,
-                        isStart = mark,
-                        symptoms = symptoms,
-                    )
+                val built = CycleLogLogic.buildEntry(
+                    date = current,
+                    recordType = recordType,
+                    flow = flow,
+                    isStart = mark,
+                    symptoms = symptoms,
                 )
+                val entry = if (recordType == CycleRecordType.SPOTTING) {
+                    built.copy(recordType = CycleEntry.RECORD_TYPE_SPOTTING)
+                } else {
+                    built
+                }
+                cycleRepo.upsert(entry)
                 current = current.plusDays(1)
             }
         }
@@ -164,18 +199,25 @@ class LifeViewModel(
                                 isPeriodStart = false,
                                 notes = null,
                                 source = "manual",
+                                recordType = CycleEntry.RECORD_TYPE_PERIOD,
                             )
                         )
                     }
                 }
             } else {
-                // 在经期编辑器里明确设了经量, 就不再是「经间出血」, 并入经期。
+                // 在经期编辑器里明确设了经量，就不再是「点滴出血」，显式并入经期 (Room v17 recordType)。
                 val entry = existing?.copy(
                     flow = flow.coerceIn(1, 4),
                     notes = existing.notes?.takeUnless { it == CycleLogLogic.NOTE_INTERMENSTRUAL_BLEEDING },
                     source = "manual",
+                    recordType = CycleEntry.RECORD_TYPE_PERIOD,
                 )
-                    ?: CycleEntry(date = date.toString(), flow = flow.coerceIn(1, 4), isPeriodStart = false)
+                    ?: CycleEntry(
+                        date = date.toString(),
+                        flow = flow.coerceIn(1, 4),
+                        isPeriodStart = false,
+                        recordType = CycleEntry.RECORD_TYPE_PERIOD,
+                    )
                 cycleRepo.upsert(entry)
             }
         }
@@ -214,7 +256,14 @@ class LifeViewModel(
     fun setPeriodStartDay(period: CyclePeriod, startDate: LocalDate) {
         viewModelScope.launch {
             if (period.entries.none { it.date == startDate.toString() }) {
-                cycleRepo.upsert(CycleEntry(startDate.toString(), flow = 2, isPeriodStart = true))
+                cycleRepo.upsert(
+                    CycleEntry(
+                        date = startDate.toString(),
+                        flow = 2,
+                        isPeriodStart = true,
+                        recordType = CycleEntry.RECORD_TYPE_PERIOD,
+                    )
+                )
             }
             period.entries.forEach { entry ->
                 val shouldBeStart = entry.date == startDate.toString()
@@ -237,7 +286,6 @@ class LifeViewModel(
         }
     }
 
-    /** 记一条情绪时刻。[recordedAt] 缺省即「此刻」, 补录过去某天时由界面给出该天的时刻; [weatherId] 为当时天气 (可空)。 */
     fun logMoodMoment(
         moodId: String,
         recordedAt: LocalDateTime = LocalDateTime.now(),
@@ -250,7 +298,6 @@ class LifeViewModel(
         }
     }
 
-    /** 修改已有时刻的情绪/备注/天气 (时间不变)。 */
     fun updateMoodMoment(id: String, moodId: String, note: String = "", weatherId: String? = null) {
         viewModelScope.launch {
             moodRepo.updateMoment(id, moodId, note, weatherId)
@@ -263,14 +310,11 @@ class LifeViewModel(
         }
     }
 
-    /** 清掉某一天全部情绪时刻。 */
     fun clearMoodDay(date: LocalDate) {
         viewModelScope.launch {
             moodRepo.clearDay(date)
         }
     }
-
-    // ──── 自定义情绪 ────────────────────────────────────────
 
     fun createCustomMood(label: String, colorHex: Long, shape: MoodShape, valence: Int) {
         viewModelScope.launch {
@@ -284,7 +328,6 @@ class LifeViewModel(
         }
     }
 
-    /** 删除 = 归档: 历史记录保留, 选择器不再出现。 */
     fun archiveCustomMood(id: String) {
         viewModelScope.launch {
             moodRepo.archiveCustomMood(id)
@@ -313,8 +356,6 @@ class LifeViewModel(
         }
     }
 
-    // ──── 贝叶斯预测 ────────────────────────────────────────
-
     private data class JournalData(
         val moods: List<MoodEntry>,
         val customMoods: List<Mood>,
@@ -327,12 +368,9 @@ class LifeViewModel(
         val periodDay: Int?,
     )
 
-    /** 由经期分段纯函数式推出预测与今日状态 (每次 entries 变化都重新派生)。 */
-    private fun cycleOverview(periods: List<CyclePeriod>): CycleOverview {
+    private fun cycleOverview(periods: List<CyclePeriod>, today: LocalDate): CycleOverview {
         if (periods.isEmpty()) return CycleOverview(null, DayStatus.UNKNOWN, null)
 
-        // 每段经期各自取显式标记的起始日, 没标记就用该段第一天——
-        // 只给其中一段标过起始日时, 其它段照样参与预测, 不会被整段排除。
         val starts = periods.map { period ->
             period.entries
                 .firstOrNull { it.isPeriodStart }
@@ -342,7 +380,6 @@ class LifeViewModel(
         }.sorted()
         val durations = periods.map { it.days }
 
-        val today = LocalDate.now()
         val prediction = BayesianCycleModel.predict(starts, durations, today)
 
         val lastPeriod = periods.maxByOrNull { it.startDate }
@@ -359,5 +396,9 @@ class LifeViewModel(
             periodDays = lastPeriod?.days ?: 5,
         )
         return CycleOverview(prediction, status, periodDay)
+    }
+
+    private companion object {
+        val MAX_DATE: LocalDate = LocalDate.of(9999, 12, 31)
     }
 }

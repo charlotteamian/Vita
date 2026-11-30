@@ -2,17 +2,21 @@ package com.vita.healthtracker.ui.screens.trends
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -20,39 +24,49 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.vita.healthtracker.R
 import com.vita.healthtracker.data.ai.AiInsight
 import com.vita.healthtracker.data.ai.AiInsightItem
 import com.vita.healthtracker.data.ai.AiInsightManager
 import com.vita.healthtracker.data.prefs.SettingsPreferences
+import com.vita.healthtracker.ui.components.AiConsentDialog
 import com.vita.healthtracker.ui.theme.VitaActive
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
 import com.vita.healthtracker.ui.theme.VitaPrimary
 import com.vita.healthtracker.ui.vitaViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** 趋势页: 只放「解读」——AI 对身体长期变化的分析。数字图表在数据页。 */
+/** 趋势页：专注于跨周期 AI 健康解读；未配置 AI 时引导前往设置完成配置。 */
 @Composable
 fun TrendsScreen(navController: NavController) {
     val vm = vitaViewModel<TrendsViewModel>()
     val aiStatus by vm.aiStatus.collectAsStateWithLifecycle()
     val aiInsight by vm.aiInsight.collectAsStateWithLifecycle()
     val aiRange by vm.aiRange.collectAsStateWithLifecycle()
+    val isAiConfigured by vm.isAiConfigured.collectAsStateWithLifecycle()
+    val aiConsentAccepted by vm.aiConsentAccepted.collectAsStateWithLifecycle()
+    var showConsentDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -61,31 +75,160 @@ fun TrendsScreen(navController: NavController) {
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        AiInsightCard(
-            insight = aiInsight,
-            status = aiStatus,
-            range = aiRange,
-            onRangeChange = vm::setAiRange,
-            onAnalyze = vm::requestAiAnalysis,
+        if (!isAiConfigured) {
+            AiSetupGuideCard(
+                onConfigureAi = {
+                    navController.navigate("settings?section=ai") {
+                        launchSingleTop = true
+                    }
+                },
+            )
+        } else {
+            AiInsightCard(
+                insight = aiInsight,
+                status = aiStatus,
+                range = aiRange,
+                onRangeChange = vm::setAiRange,
+                onAnalyze = {
+                    if (aiConsentAccepted) {
+                        vm.requestAiAnalysis()
+                    } else {
+                        showConsentDialog = true
+                    }
+                },
+                onCancel = vm::cancelAiAnalysis,
+            )
+        }
+    }
+
+    if (showConsentDialog) {
+        AiConsentDialog(
+            onConfirm = {
+                showConsentDialog = false
+                vm.acceptAiConsentAndAnalyze()
+            },
+            onDismiss = { showConsentDialog = false },
         )
     }
 }
 
-/** 分析区间选项: 偏好 key → 选择器文案 (短文案, 三个并排不换行)。 */
+@Composable
+private fun AiSetupGuideCard(onConfigureAi: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(brush = VitaGradients.cardSurface, shape = MaterialTheme.shapes.large)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.trends_setup_title),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+
+            Text(
+                text = stringResource(R.string.trends_setup_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            SetupStepItem(
+                title = stringResource(R.string.trends_setup_step_1_title),
+                body = stringResource(R.string.trends_setup_step_1_body),
+            )
+            SetupStepItem(
+                title = stringResource(R.string.trends_setup_step_2_title),
+                body = stringResource(R.string.trends_setup_step_2_body),
+            )
+
+            Button(
+                onClick = onConfigureAi,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.trends_setup_cta),
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+
+            Text(
+                text = stringResource(R.string.trends_setup_privacy_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SetupStepItem(
+    title: String,
+    body: String,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                shape = RoundedCornerShape(12.dp),
+            )
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 private val AI_RANGE_OPTIONS = listOf(
-    SettingsPreferences.AI_RANGE_QUARTER to "近三月",
-    SettingsPreferences.AI_RANGE_YEAR to "近一年",
-    SettingsPreferences.AI_RANGE_ALL to "全部",
+    SettingsPreferences.AI_RANGE_QUARTER to R.string.trends_range_quarter,
+    SettingsPreferences.AI_RANGE_YEAR to R.string.trends_range_year,
+    SettingsPreferences.AI_RANGE_ALL to R.string.trends_range_all,
 )
 
-private fun aiRangeLabel(key: String?): String? =
-    AI_RANGE_OPTIONS.firstOrNull { it.first == key }?.second
+@Composable
+private fun aiRangeLabel(key: String?): String? {
+    val resId = AI_RANGE_OPTIONS.firstOrNull { it.first == key }?.second ?: return null
+    return stringResource(resId)
+}
 
 /**
- * AI 洞察卡: 把记录交给大模型做跨维度深度分析。
- * 区间自选 (近三月/近一年/多年全景), 按钮和区间常驻卡片顶部, 不用翻到结果末尾找。
- * 结果顺序: 总评 → 近期规律 → 可以试试 → 多年变化 (选多年全景才有, 放最后——它不常变)。
- * 分析方式在设置页选: Mac 桥接 (家里电脑, 订阅额度) 或 API 直连 (自己的 Key, 出门可用)。
+ * AI 洞察卡：把所选时间段的聚合记录交由用户在设置中配置的直连 HTTPS 大模型做跨维度分析。
+ * 区间自选 (近三月/近一年/全部)，每个区间各自缓存上次结果。
  */
 @Composable
 private fun AiInsightCard(
@@ -94,17 +237,17 @@ private fun AiInsightCard(
     range: String,
     onRangeChange: (String) -> Unit,
     onAnalyze: () -> Unit,
+    onCancel: () -> Unit,
 ) {
-    TrendCard(title = "AI 洞察", accentColor = VitaActive) {
+    TrendCard(title = stringResource(R.string.trends_card_title), accentColor = VitaActive) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val running = status is AiInsightManager.Status.Running
 
-            // ── 控制区常驻顶部: 选区间 → 一键分析。三个 chip 均分等宽, 文字不换行。──
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                AI_RANGE_OPTIONS.forEach { (key, label) ->
+                AI_RANGE_OPTIONS.forEach { (key, labelRes) ->
                     FilterChip(
                         selected = range == key,
                         onClick = { onRangeChange(key) },
@@ -112,7 +255,7 @@ private fun AiInsightCard(
                         modifier = Modifier.weight(1f),
                         label = {
                             Text(
-                                text = label,
+                                text = stringResource(labelRes),
                                 maxLines = 1,
                                 softWrap = false,
                                 textAlign = TextAlign.Center,
@@ -126,32 +269,56 @@ private fun AiInsightCard(
                     )
                 }
             }
-            Button(
-                onClick = onAnalyze,
-                enabled = !running,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = VitaActive.copy(alpha = 0.9f),
-                    contentColor = Color(0xFF1A1205),
-                    disabledContainerColor = VitaActive.copy(alpha = 0.25f),
-                ),
-            ) {
-                if (running) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = VitaActive,
-                    )
-                    Spacer(Modifier.width(8.dp))
+
+            if (running) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Button(
+                        onClick = {},
+                        enabled = false,
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = VitaActive.copy(alpha = 0.25f),
+                            disabledContentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            strokeWidth = 2.dp,
+                            color = VitaActive,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.trends_analyzing),
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
+                    OutlinedButton(onClick = onCancel) {
+                        Text(stringResource(R.string.trends_cancel_analyze))
+                    }
                 }
-                Text(
-                    text = when {
-                        running -> "分析中，可以先去别的页面…"
-                        insight == null -> "开始分析"
-                        else -> "重新分析"
-                    },
-                    fontWeight = FontWeight.SemiBold,
-                )
+            } else {
+                Button(
+                    onClick = onAnalyze,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = VitaActive.copy(alpha = 0.9f),
+                        contentColor = Color(0xFF1A1205),
+                    ),
+                ) {
+                    Text(
+                        text = if (insight == null) {
+                            stringResource(R.string.trends_start_analyze)
+                        } else {
+                            stringResource(R.string.trends_reanalyze)
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
 
             (status as? AiInsightManager.Status.Failed)?.let { failed ->
@@ -164,7 +331,7 @@ private fun AiInsightCard(
 
             if (insight == null) {
                 Text(
-                    text = "选好区间点上面按钮，把这段时间的记录交给 AI 做一次跨维度深度分析。近三月/近一年更贴近当下；「全部」才会带上跨年的长期变化。每个区间各自记住上次结果，切换随时回看。分析方式（家里 Mac / API 直连）在设置页选择。",
+                    text = stringResource(R.string.trends_empty_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -176,31 +343,30 @@ private fun AiInsightCard(
                 }
                 val rangeText = aiRangeLabel(insight.rangeKey)?.let { " · $it" }.orEmpty()
                 Text(
-                    text = "分析于 $time$rangeText · 覆盖 ${insight.daysCovered} 个有记录日",
+                    text = stringResource(R.string.trends_analyzed_meta, time, rangeText, insight.daysCovered),
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = insight.overall,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                // 近期规律在前——每次分析都会变, 是最值得先看的部分。
                 InsightSection(
-                    title = "这段时间的规律",
+                    title = stringResource(R.string.trends_section_recent_patterns),
                     items = insight.recentPatterns,
                     accentColor = VitaActive,
                 )
                 if (insight.longTermFindings.isEmpty() && insight.recentPatterns.isEmpty()) {
                     InsightSection(
-                        title = "发现",
+                        title = stringResource(R.string.trends_section_findings),
                         items = insight.findings,
                         accentColor = VitaActive,
                     )
                 }
                 if (insight.actions.isNotEmpty()) {
                     Text(
-                        text = "可以试试",
+                        text = stringResource(R.string.trends_section_actions),
                         style = MaterialTheme.typography.labelLarge,
                         color = VitaActive,
                     )
@@ -219,28 +385,26 @@ private fun AiInsightCard(
                         }
                     }
                 }
-                // 多年变化只在「全部」区间下显示 (近三月/近一年即使模型多写了也不渲染),
-                // 放最后——它不常变。rangeKey 为空的老缓存当年默认带多年摘要, 按「全部」算。
                 if (insight.rangeKey == null || insight.rangeKey == SettingsPreferences.AI_RANGE_ALL) {
                     InsightSection(
-                        title = "多年变化",
+                        title = stringResource(R.string.trends_section_long_term),
                         items = insight.longTermFindings,
                         accentColor = VitaPrimary,
                     )
                 }
                 insight.watch.forEach { line ->
                     Text(
-                        text = "继续观察：$line",
+                        text = stringResource(R.string.trends_watch_prefix, line),
                         style = MaterialTheme.typography.bodySmall,
-                        color = VitaOnSurfaceMuted,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
 
             Text(
-                text = "AI 观察仅供参考，不构成医疗建议；持续异常请咨询医生。",
+                text = stringResource(R.string.trends_disclaimer),
                 style = MaterialTheme.typography.bodySmall,
-                color = VitaOnSurfaceMuted,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

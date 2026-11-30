@@ -42,17 +42,23 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vita.healthtracker.R
+import com.vita.healthtracker.VitaApplication
 import com.vita.healthtracker.data.local.entity.CycleEntry
 import com.vita.healthtracker.data.local.entity.DailyHealthSnapshot
 import com.vita.healthtracker.data.local.entity.ExerciseSession
 import com.vita.healthtracker.data.local.entity.GarminRawRecord
 import com.vita.healthtracker.data.local.entity.SleepSession
+import com.vita.healthtracker.data.prefs.UnitSystem
 import com.vita.healthtracker.domain.ExerciseClassifier
 import com.vita.healthtracker.domain.healthSourceLabel
+import com.vita.healthtracker.ui.components.UnitFormatter
 import com.vita.healthtracker.ui.theme.VitaActive
 import com.vita.healthtracker.ui.theme.VitaGradients
 import com.vita.healthtracker.ui.theme.VitaHeart
@@ -75,6 +81,10 @@ fun GarminDataDetailScreen(
 ) {
     val vm = vitaViewModel<GarminDataDetailViewModel>()
     val state by vm.state.collectAsStateWithLifecycle()
+    val appContext = LocalContext.current.applicationContext as VitaApplication
+    val unitSystem by appContext.container.settingsPreferences.unitSystem
+        .collectAsStateWithLifecycle(initialValue = UnitSystem.METRIC)
+    val sleepTitle = stringResource(R.string.full_data_sleep_title)
     val date = remember(dateText) {
         runCatching { LocalDate.parse(dateText) }.getOrDefault(LocalDate.now())
     }
@@ -87,12 +97,14 @@ fun GarminDataDetailScreen(
             .map { record -> record to GarminRawDisplay.describe(record) }
             .filter { (_, block) -> block.rows.isNotEmpty() || block.chart != null }
     }
-    val structuredBlocks = remember(state) { structuredBlocks(state) }
+    val structuredBlocks = remember(state, unitSystem, sleepTitle) {
+        structuredBlocks(state, unitSystem, sleepTitle)
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("当日全量数据") },
+                title = { Text(stringResource(R.string.full_data_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
@@ -125,7 +137,7 @@ fun GarminDataDetailScreen(
             } else {
                 items(
                     items = structuredBlocks,
-                    key = { block -> "structured-${block.title}-${block.source}" },
+                    key = { block -> "structured-${block.key}-${block.source}" },
                 ) { block ->
                     FullDataPayloadCard(block)
                 }
@@ -141,6 +153,7 @@ fun GarminDataDetailScreen(
 }
 
 private data class FullDataBlock(
+    val key: String,
     val title: String,
     val source: String,
     val rows: List<GarminDisplayRow>,
@@ -172,14 +185,17 @@ private fun FullDataHeader(
             )
             Text(
                 text = if (structuredCount == 0 && garminReadableCount == 0) {
-                    if (garminRecords.isEmpty()) "这天还没有同步到数据" else "这天已保存 ${garminRecords.size} 类 Garmin 数据，暂时没有可展示的指标"
+                    if (garminRecords.isEmpty()) {
+                        stringResource(R.string.full_data_empty_header)
+                    } else {
+                        stringResource(R.string.full_data_archived_only_header, garminRecords.size)
+                    }
                 } else {
-                    buildString {
-                        append("${structuredCount + garminReadableCount} 类可查看数据")
-                        if (garminRecords.isNotEmpty()) {
-                            append(" · Garmin ")
-                            append(garminRecords.map { domainLabel(it.domain) }.distinct().joinToString(" / "))
-                        }
+                    val base = stringResource(R.string.full_data_count_header, structuredCount + garminReadableCount)
+                    if (garminRecords.isNotEmpty()) {
+                        "$base · Garmin ${garminRecords.map { domainLabel(it.domain) }.distinct().joinToString(" / ")}"
+                    } else {
+                        base
                     }
                 },
                 style = MaterialTheme.typography.bodyMedium,
@@ -195,7 +211,7 @@ private fun FullDataEmptyCard() {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Outlined.Dataset, contentDescription = null, tint = VitaPrimary)
             Text(
-                text = "同步或导入后，这里会按日期整理 Garmin、Apple 健康、Health Connect 和手机传感器里的记录。",
+                text = stringResource(R.string.full_data_empty_body),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -433,10 +449,15 @@ private fun GarminRawRow(row: GarminDisplayRow) {
     }
 }
 
-private fun structuredBlocks(state: GarminDataDetailState): List<FullDataBlock> = buildList {
-    state.daily?.toRows()?.takeIf { it.isNotEmpty() }?.let { rows ->
+private fun structuredBlocks(
+    state: GarminDataDetailState,
+    unitSystem: UnitSystem,
+    sleepTitle: String,
+): List<FullDataBlock> = buildList {
+    state.daily?.toRows(unitSystem)?.takeIf { it.isNotEmpty() }?.let { rows ->
         add(
             FullDataBlock(
+                key = "daily",
                 title = "日汇总",
                 source = healthSourceLabel(state.daily.source),
                 rows = rows,
@@ -444,10 +465,33 @@ private fun structuredBlocks(state: GarminDataDetailState): List<FullDataBlock> 
             )
         )
     }
+    // B-L6: 确保来自 Health Connect / Apple 健康 / 其他数据源的睡眠记录也展示在「当日全量数据」中。
+    val validSleeps = state.sleeps.filter { it.totalMinutes > 0 }
+    val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
+    val zone = ZoneId.systemDefault()
+    validSleeps.forEach { sleep ->
+        val blockTitle = if (validSleeps.size > 1) {
+            val startText = Instant.ofEpochMilli(sleep.startEpochMs).atZone(zone).format(timeFmt)
+            val endText = Instant.ofEpochMilli(sleep.endEpochMs).atZone(zone).format(timeFmt)
+            "$sleepTitle · $startText–$endText"
+        } else {
+            sleepTitle
+        }
+        add(
+            FullDataBlock(
+                key = "sleep-${sleep.id}",
+                title = blockTitle,
+                source = healthSourceLabel(sleep.source),
+                rows = sleep.toRows(),
+                accent = VitaTertiary,
+            )
+        )
+    }
     val cycleRows = state.cycles.toCycleRows()
     if (cycleRows.isNotEmpty()) {
         add(
             FullDataBlock(
+                key = "cycle",
                 title = "生理期",
                 source = state.cycles.map { healthSourceLabel(it.source) }.distinct().joinToString(" · "),
                 rows = cycleRows,
@@ -455,13 +499,15 @@ private fun structuredBlocks(state: GarminDataDetailState): List<FullDataBlock> 
             )
         )
     }
+    // B-C3: 使用唯一原始 category key 作为 block.key，避免不同原始分类折叠到同一显示名时触发 LazyColumn 重复 key 崩溃。
     val exerciseGroups = state.exercises.groupBy { ExerciseClassifier.displayCategory(it) }
     exerciseGroups.forEach { (category, exercises) ->
         add(
             FullDataBlock(
+                key = "exercise-$category",
                 title = ExerciseClassifier.displayName(category),
                 source = exercises.map { healthSourceLabel(it.source) }.distinct().joinToString(" · "),
-                rows = exercises.toExerciseRows(),
+                rows = exercises.toExerciseRows(unitSystem),
                 accent = VitaActive,
             )
         )
@@ -470,6 +516,7 @@ private fun structuredBlocks(state: GarminDataDetailState): List<FullDataBlock> 
         val values = state.bodyBattery.map { it.level }
         add(
             FullDataBlock(
+                key = "body_battery",
                 title = "身体电量",
                 source = state.bodyBattery.map { healthSourceLabel(it.source) }.distinct().joinToString(" · "),
                 rows = listOf(
@@ -483,9 +530,9 @@ private fun structuredBlocks(state: GarminDataDetailState): List<FullDataBlock> 
     }
 }
 
-private fun DailyHealthSnapshot.toRows(): List<GarminDisplayRow> = buildList {
+private fun DailyHealthSnapshot.toRows(unitSystem: UnitSystem): List<GarminDisplayRow> = buildList {
     if (steps > 0L) add(GarminDisplayRow("步数", "%,d 步".format(steps)))
-    distanceMeters?.takeIf { it > 0.0 }?.let { add(GarminDisplayRow("距离", "%.2f km".format(it / 1000.0))) }
+    distanceMeters?.takeIf { it > 0.0 }?.let { add(GarminDisplayRow("距离", UnitFormatter.formatDistance(it, unitSystem))) }
     activeCalories?.takeIf { it > 0.0 }?.let { add(GarminDisplayRow("活跃消耗", "${it.toInt()} kcal")) }
     totalCalories?.takeIf { it > 0.0 }?.let { add(GarminDisplayRow("总消耗", "${it.toInt()} kcal")) }
     activeMinutes?.takeIf { it > 0L }?.let { add(GarminDisplayRow("活跃时长", "$it min")) }
@@ -499,7 +546,7 @@ private fun DailyHealthSnapshot.toRows(): List<GarminDisplayRow> = buildList {
     avgSpo2?.takeIf { it > 0 }?.let { add(GarminDisplayRow("血氧", "$it%")) }
     avgRespiration?.takeIf { it > 0.0 }?.let { add(GarminDisplayRow("呼吸率", "%.1f 次/分".format(it))) }
     hrv?.takeIf { it > 0 }?.let { add(GarminDisplayRow("HRV", "$it ms")) }
-    weightKg?.takeIf { it > 0.0 }?.let { add(GarminDisplayRow("体重", "%.1f kg".format(it))) }
+    weightKg?.takeIf { it > 0.0 }?.let { add(GarminDisplayRow("体重", UnitFormatter.formatWeight(it, unitSystem))) }
 }
 
 private fun SleepSession.toRows(): List<GarminDisplayRow> = buildList {
@@ -511,29 +558,29 @@ private fun SleepSession.toRows(): List<GarminDisplayRow> = buildList {
     sleepScore?.takeIf { it > 0 }?.let { add(GarminDisplayRow("睡眠评分", "$it 分")) }
 }
 
-private fun List<ExerciseSession>.toExerciseRows(): List<GarminDisplayRow> {
+private fun List<ExerciseSession>.toExerciseRows(unitSystem: UnitSystem): List<GarminDisplayRow> {
     val sessions = this
     return buildList {
-    add(GarminDisplayRow("记录数", "${sessions.size} 次"))
-    add(GarminDisplayRow("总时长", "${sessions.sumOf { it.durationMinutes }} min"))
-    val distance = sessions.sumOf { it.distanceMeters ?: 0.0 }
-    if (distance > 0.0) add(GarminDisplayRow("总距离", "%.2f km".format(distance / 1000.0)))
-    val calories = sessions.sumOf { it.activeCalories ?: 0.0 }
-    if (calories > 0.0) add(GarminDisplayRow("活跃消耗", "${calories.toInt()} kcal"))
-    sessions.take(6).forEach { exercise ->
-        val time = Instant.ofEpochMilli(exercise.startEpochMs)
-            .atZone(ZoneId.systemDefault())
-            .toLocalDateTime()
-            .format(DateTimeFormatter.ofPattern("HH:mm"))
-        val title = ExerciseClassifier.displayTitle(exercise)
-        val parts = buildList {
-            add("${exercise.durationMinutes} min")
-            exercise.distanceMeters?.takeIf { it > 0.0 }?.let { add("%.2f km".format(it / 1000.0)) }
-            exercise.activeCalories?.takeIf { it > 0.0 }?.let { add("${it.toInt()} kcal") }
-        }.joinToString(" · ")
-        add(GarminDisplayRow("$time $title", parts))
-    }
-    if (sessions.size > 6) add(GarminDisplayRow("更多", "还有 ${sessions.size - 6} 次记录在运动明细里"))
+        add(GarminDisplayRow("记录数", "${sessions.size} 次"))
+        add(GarminDisplayRow("总时长", "${sessions.sumOf { it.durationMinutes }} min"))
+        val distance = sessions.sumOf { it.distanceMeters ?: 0.0 }
+        if (distance > 0.0) add(GarminDisplayRow("总距离", UnitFormatter.formatDistance(distance, unitSystem)))
+        val calories = sessions.sumOf { it.activeCalories ?: 0.0 }
+        if (calories > 0.0) add(GarminDisplayRow("活跃消耗", "${calories.toInt()} kcal"))
+        sessions.take(6).forEach { exercise ->
+            val time = Instant.ofEpochMilli(exercise.startEpochMs)
+                .atZone(ZoneId.systemDefault())
+                .toLocalDateTime()
+                .format(DateTimeFormatter.ofPattern("HH:mm"))
+            val title = ExerciseClassifier.displayTitle(exercise)
+            val parts = buildList {
+                add("${exercise.durationMinutes} min")
+                exercise.distanceMeters?.takeIf { it > 0.0 }?.let { add(UnitFormatter.formatDistance(it, unitSystem)) }
+                exercise.activeCalories?.takeIf { it > 0.0 }?.let { add("${it.toInt()} kcal") }
+            }.joinToString(" · ")
+            add(GarminDisplayRow("$time $title", parts))
+        }
+        if (sessions.size > 6) add(GarminDisplayRow("更多", "还有 ${sessions.size - 6} 次记录在运动明细里"))
     }
 }
 

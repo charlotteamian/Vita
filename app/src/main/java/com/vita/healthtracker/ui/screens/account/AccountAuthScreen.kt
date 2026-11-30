@@ -1,11 +1,14 @@
 package com.vita.healthtracker.ui.screens.account
 
+import android.webkit.CookieManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,9 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.DevicesOther
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -30,6 +36,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -41,22 +50,29 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vita.healthtracker.R
 import com.vita.healthtracker.data.sync.SyncScope
 import com.vita.healthtracker.ui.theme.VitaError
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
+import com.vita.healthtracker.ui.theme.VitaPrimary
 import com.vita.healthtracker.ui.theme.VitaTertiary
 import com.vita.healthtracker.ui.vitaViewModel
+
+private const val DOMAIN_GARMIN_GLOBAL = "garmin.com"
+private const val DOMAIN_GARMIN_CHINA = "garmin.cn"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,12 +85,44 @@ fun AccountAuthScreen(onBack: () -> Unit) {
         ActivityResultContracts.OpenDocument()
     ) { uri -> uri?.let { vm.importAppleHealth(it) } }
 
+    // 默认优先展示已连接区服（若仅国区已连接则选中国区），支持一键切换两个独立区服。
+    var selectedRegion by rememberSaveable {
+        mutableStateOf(
+            if (DOMAIN_GARMIN_CHINA in state.garminLoggedDomains &&
+                DOMAIN_GARMIN_GLOBAL !in state.garminLoggedDomains
+            ) {
+                DOMAIN_GARMIN_CHINA
+            } else {
+                DOMAIN_GARMIN_GLOBAL
+            }
+        )
+    }
+
     var globalEmail by remember { mutableStateOf("") }
     var globalPass by remember { mutableStateOf("") }
     var globalMfaCode by remember { mutableStateOf("") }
     var chinaEmail by remember { mutableStateOf("") }
     var chinaPass by remember { mutableStateOf("") }
     var chinaMfaCode by remember { mutableStateOf("") }
+
+    // 如果某个区服正在等待 MFA 验证码，自动切到该区服标签方便用户输入。
+    LaunchedEffect(state.garminNeedsMfa, state.garminMfaDomain) {
+        if (state.garminNeedsMfa && state.garminMfaDomain != null) {
+            selectedRegion = state.garminMfaDomain!!
+        }
+    }
+
+    // S-M5: 登录成功后立即清空内存中的明文密码与验证码状态。
+    LaunchedEffect(state.garminLoggedDomains) {
+        if (DOMAIN_GARMIN_GLOBAL in state.garminLoggedDomains) {
+            globalPass = ""
+            globalMfaCode = ""
+        }
+        if (DOMAIN_GARMIN_CHINA in state.garminLoggedDomains) {
+            chinaPass = ""
+            chinaMfaCode = ""
+        }
+    }
 
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -83,14 +131,20 @@ fun AccountAuthScreen(onBack: () -> Unit) {
         }
     }
 
+    val isChinaSelected = selectedRegion == DOMAIN_GARMIN_CHINA
+    val activeDomain = if (isChinaSelected) DOMAIN_GARMIN_CHINA else DOMAIN_GARMIN_GLOBAL
+
     Scaffold(
         containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
-                title = { Text("账号授权") },
+                title = { Text(stringResource(R.string.account_auth_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.account_auth_back),
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -107,66 +161,67 @@ fun AccountAuthScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
-                "连接第三方运动 / 健康账号后，Vita 可以帮你同步记录。登录信息只保存在这台设备上，不会上传到 Vita 云端。",
+                text = stringResource(R.string.account_auth_intro),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            GarminZoneCard(
-                title = "佳明国际区",
-                subtitle = "Garmin Connect / garmin.com",
-                connected = "garmin.com" in state.garminLoggedDomains,
-                busy = state.busy || (state.syncRunning && state.syncDomain != "garmin.com"),
-                syncing = state.syncRunning && state.syncDomain == "garmin.com",
+            GarminUnifiedCard(
+                selectedRegion = activeDomain,
+                onSelectRegion = { selectedRegion = it },
+                globalConnected = DOMAIN_GARMIN_GLOBAL in state.garminLoggedDomains,
+                chinaConnected = DOMAIN_GARMIN_CHINA in state.garminLoggedDomains,
+                busy = state.busy || (state.syncRunning && state.syncDomain != activeDomain),
+                syncing = state.syncRunning && state.syncDomain == activeDomain,
                 syncFraction = state.syncFraction,
                 syncPhase = state.syncPhase,
                 syncProcessed = state.syncProcessed,
                 syncTotal = state.syncTotal,
-                email = globalEmail,
-                password = globalPass,
-                mfaCode = globalMfaCode,
-                needsMfa = state.garminNeedsMfa && state.garminMfaDomain == "garmin.com",
+                email = if (isChinaSelected) chinaEmail else globalEmail,
+                password = if (isChinaSelected) chinaPass else globalPass,
+                mfaCode = if (isChinaSelected) chinaMfaCode else globalMfaCode,
+                needsMfa = state.garminNeedsMfa && state.garminMfaDomain == activeDomain,
                 mfaMethod = state.garminMfaMethod,
-                syncDetails = state.garminSyncDetails.filter { it.startsWith("国际区") },
-                onEmailChange = { globalEmail = it },
-                onPasswordChange = { globalPass = it },
-                onMfaCodeChange = { globalMfaCode = it },
-                onLogin = { vm.loginGarmin(globalEmail, globalPass, useChinaServer = false) },
-                onSubmitMfa = { vm.submitGarminMfa(globalMfaCode) },
-                onLogout = {
-                    vm.logoutGarmin(useChinaServer = false)
-                    android.webkit.CookieManager.getInstance().removeAllCookies(null)
+                syncDetails = state.garminSyncDetails.filter {
+                    if (isChinaSelected) it.startsWith("国区") else it.startsWith("国际区")
                 },
-                onSync = { days -> vm.syncGarminDomain(useChinaServer = false, days = days) },
-                onStopSync = vm::stopSync,
-            )
-
-            GarminZoneCard(
-                title = "佳明国区",
-                subtitle = "Garmin Connect / garmin.cn",
-                connected = "garmin.cn" in state.garminLoggedDomains,
-                busy = state.busy || (state.syncRunning && state.syncDomain != "garmin.cn"),
-                syncing = state.syncRunning && state.syncDomain == "garmin.cn",
-                syncFraction = state.syncFraction,
-                syncPhase = state.syncPhase,
-                syncProcessed = state.syncProcessed,
-                syncTotal = state.syncTotal,
-                email = chinaEmail,
-                password = chinaPass,
-                mfaCode = chinaMfaCode,
-                needsMfa = state.garminNeedsMfa && state.garminMfaDomain == "garmin.cn",
-                mfaMethod = state.garminMfaMethod,
-                syncDetails = state.garminSyncDetails.filter { it.startsWith("国区") },
-                onEmailChange = { chinaEmail = it },
-                onPasswordChange = { chinaPass = it },
-                onMfaCodeChange = { chinaMfaCode = it },
-                onLogin = { vm.loginGarmin(chinaEmail, chinaPass, useChinaServer = true) },
-                onSubmitMfa = { vm.submitGarminMfa(chinaMfaCode) },
-                onLogout = {
-                    vm.logoutGarmin(useChinaServer = true)
-                    android.webkit.CookieManager.getInstance().removeAllCookies(null)
+                onEmailChange = { value ->
+                    if (isChinaSelected) chinaEmail = value else globalEmail = value
                 },
-                onSync = { days -> vm.syncGarminDomain(useChinaServer = true, days = days) },
+                onPasswordChange = { value ->
+                    if (isChinaSelected) chinaPass = value else globalPass = value
+                },
+                onMfaCodeChange = { value ->
+                    if (isChinaSelected) chinaMfaCode = value else globalMfaCode = value
+                },
+                onLogin = {
+                    if (isChinaSelected) {
+                        val submittedPass = chinaPass
+                        chinaPass = ""
+                        vm.loginGarmin(chinaEmail, submittedPass, useChinaServer = true)
+                    } else {
+                        val submittedPass = globalPass
+                        globalPass = ""
+                        vm.loginGarmin(globalEmail, submittedPass, useChinaServer = false)
+                    }
+                },
+                onSubmitMfa = {
+                    if (isChinaSelected) {
+                        val code = chinaMfaCode
+                        chinaMfaCode = ""
+                        vm.submitGarminMfa(code)
+                    } else {
+                        val code = globalMfaCode
+                        globalMfaCode = ""
+                        vm.submitGarminMfa(code)
+                    }
+                },
+                onLogout = {
+                    vm.logoutGarmin(useChinaServer = isChinaSelected)
+                    // B-M10: 包裹 CookieManager 调用，防止禁用 WebView 的设备闪退。
+                    runCatching { CookieManager.getInstance().removeAllCookies(null) }
+                },
+                onSync = { days -> vm.syncGarminDomain(useChinaServer = isChinaSelected, days = days) },
                 onStopSync = vm::stopSync,
             )
 
@@ -176,25 +231,24 @@ fun AccountAuthScreen(onBack: () -> Unit) {
                 onPickFile = { appleImportLauncher.launch(arrayOf("*/*")) },
             )
 
-            // ─── 占位: 以后再接 ───────────────────────────────────
             Text(
-                "更多数据源 (即将支持)",
+                text = stringResource(R.string.account_other_brands_section),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = 4.dp),
             )
-            ComingSoonCard("三星 Samsung Health")
-            ComingSoonCard("小米 运动健康")
-            ComingSoonCard("Fitbit")
+            HealthConnectOtherBrandsCard()
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun GarminZoneCard(
-    title: String,
-    subtitle: String,
-    connected: Boolean,
+private fun GarminUnifiedCard(
+    selectedRegion: String,
+    onSelectRegion: (String) -> Unit,
+    globalConnected: Boolean,
+    chinaConnected: Boolean,
     busy: Boolean,
     syncing: Boolean,
     syncFraction: Float,
@@ -216,6 +270,12 @@ private fun GarminZoneCard(
     onSync: (Long?) -> Unit,
     onStopSync: () -> Unit,
 ) {
+    val connected = if (selectedRegion == DOMAIN_GARMIN_CHINA) chinaConnected else globalConnected
+    val regions = listOf(
+        DOMAIN_GARMIN_GLOBAL to stringResource(R.string.account_garmin_region_global),
+        DOMAIN_GARMIN_CHINA to stringResource(R.string.account_garmin_region_china),
+    )
+
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         shape = MaterialTheme.shapes.medium,
@@ -227,37 +287,95 @@ private fun GarminZoneCard(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusDot(connected = connected)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(start = 8.dp),
-                ) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    if (connected) "已登录" else "未登录",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (connected) VitaTertiary else VitaOnSurfaceMuted,
-                    fontWeight = FontWeight.Medium,
+                    text = stringResource(R.string.account_garmin_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (globalConnected) {
+                        ConnectionBadge(
+                            label = stringResource(R.string.account_garmin_badge_global_connected),
+                            connected = true,
+                        )
+                    }
+                    if (chinaConnected) {
+                        ConnectionBadge(
+                            label = stringResource(R.string.account_garmin_badge_china_connected),
+                            connected = true,
+                        )
+                    }
+                    if (!globalConnected && !chinaConnected) {
+                        ConnectionBadge(
+                            label = stringResource(R.string.account_garmin_badge_not_connected),
+                            connected = false,
+                        )
+                    }
+                }
             }
 
             Text(
-                "直接调用 Garmin API 同步步数 / 距离 / 卡路里 / 心率 / 睡眠 / 运动记录。",
+                text = stringResource(R.string.account_garmin_desc),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                regions.forEachIndexed { index, (domain, label) ->
+                    val regionConnected = if (domain == DOMAIN_GARMIN_CHINA) chinaConnected else globalConnected
+                    SegmentedButton(
+                        selected = selectedRegion == domain,
+                        onClick = { onSelectRegion(domain) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = regions.size),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (regionConnected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(VitaTertiary),
+                                )
+                            }
+                            Text(
+                                text = label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StatusDot(connected = connected)
+                Text(
+                    text = selectedRegion,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = if (connected) {
+                        stringResource(R.string.account_garmin_connected)
+                    } else {
+                        stringResource(R.string.account_garmin_disconnected)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (connected) VitaTertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
 
             if (connected) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -266,7 +384,7 @@ private fun GarminZoneCard(
                         enabled = !busy && !syncing,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text("退出")
+                        Text(stringResource(R.string.account_garmin_logout))
                     }
                     if (syncing) {
                         Button(
@@ -274,7 +392,10 @@ private fun GarminZoneCard(
                             modifier = Modifier.weight(1f),
                         ) {
                             Icon(Icons.Outlined.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text("停止", modifier = Modifier.padding(start = 6.dp))
+                            Text(
+                                stringResource(R.string.account_garmin_stop),
+                                modifier = Modifier.padding(start = 6.dp),
+                            )
                         }
                     } else {
                         SyncScopeMenuButton(
@@ -296,29 +417,41 @@ private fun GarminZoneCard(
                 OutlinedTextField(
                     value = email,
                     onValueChange = onEmailChange,
-                    label = { Text("Garmin 账号") },
+                    label = { Text(stringResource(R.string.account_garmin_email_label)) },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email,
+                        autoCorrectEnabled = false,
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = password,
                     onValueChange = onPasswordChange,
-                    label = { Text("Garmin 密码") },
+                    label = { Text(stringResource(R.string.account_garmin_password_label)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        autoCorrectEnabled = false,
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (needsMfa) {
                     Text(
-                        "验证码方式: ${mfaMethod ?: "Garmin 验证"}",
+                        text = stringResource(R.string.account_garmin_mfa_method, mfaMethod ?: "Garmin"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
                         value = mfaCode,
                         onValueChange = onMfaCodeChange,
-                        label = { Text("验证码") },
+                        label = { Text(stringResource(R.string.account_garmin_mfa_label)) },
                         singleLine = true,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number,
+                            autoCorrectEnabled = false,
+                        ),
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -327,18 +460,47 @@ private fun GarminZoneCard(
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(if (needsMfa) "提交验证码" else "登录")
+                    Text(
+                        if (needsMfa) {
+                            stringResource(R.string.account_garmin_submit_mfa)
+                        } else {
+                            stringResource(R.string.account_garmin_login)
+                        }
+                    )
                 }
             }
 
             if (syncDetails.isNotEmpty() && !syncing) {
                 Text(
-                    "最近一次已有日汇总写入/更新，可到统计页日历查看具体日期。",
+                    text = stringResource(R.string.account_garmin_sync_done_hint),
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ConnectionBadge(label: String, connected: Boolean) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (connected) VitaTertiary.copy(alpha = 0.16f)
+                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+            )
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        StatusDot(connected = connected)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (connected) VitaTertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
 
@@ -355,11 +517,11 @@ private fun SyncScopeMenuButton(
             enabled = enabled,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Text("同步数据")
+            Text(stringResource(R.string.account_garmin_sync))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
-                text = { Text("增量同步") },
+                text = { Text(stringResource(R.string.account_garmin_sync_incremental)) },
                 onClick = { expanded = false; onSync(null) },
             )
             SyncScope.entries.forEach { scope ->
@@ -397,37 +559,8 @@ private fun GarminCoordinatorProgress(
                 "同步中"
             },
             style = MaterialTheme.typography.bodySmall,
-            color = VitaOnSurfaceMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun ProviderCard(
-    name: String,
-    connected: Boolean,
-    content: @Composable () -> Unit,
-) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        shape = MaterialTheme.shapes.medium,
-    ) {
-        Column(
-            modifier = Modifier
-                .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
-                .padding(20.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                StatusDot(connected = connected)
-                Text(
-                    name,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-            content()
-        }
     }
 }
 
@@ -464,7 +597,7 @@ private fun AppleHealthCard(
                 Text(
                     text = if (importRecords > 0) "导入中… 已解析 $importRecords 条记录" else "导入中…",
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 Button(
@@ -478,39 +611,77 @@ private fun AppleHealthCard(
     }
 }
 
+/** P-3.6: 用实用的 Health Connect 多品牌同步指南卡片取代原置灰占位卡片。 */
 @Composable
-private fun ComingSoonCard(name: String) {
+private fun HealthConnectOtherBrandsCard() {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.alpha(0.5f),
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(VitaOnSurfaceMuted),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(VitaPrimary.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.DevicesOther,
+                        contentDescription = null,
+                        tint = VitaPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.account_hc_guide_title),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.account_hc_guide_brands),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = VitaPrimary,
+                    )
+                }
+            }
             Text(
-                name,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 8.dp),
-            )
-            Text(
-                "即将支持",
-                style = MaterialTheme.typography.bodySmall,
+                text = stringResource(R.string.account_hc_guide_body),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
+                        shape = RoundedCornerShape(12.dp),
+                    )
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.account_hc_guide_step_1),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.account_hc_guide_step_2),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
     }
 }
