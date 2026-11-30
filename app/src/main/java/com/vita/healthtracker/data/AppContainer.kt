@@ -4,21 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.vita.healthtracker.data.backup.BackupManager
 import com.vita.healthtracker.data.healthconnect.HealthConnectManager
-import com.vita.healthtracker.data.local.MIGRATION_1_3
-import com.vita.healthtracker.data.local.MIGRATION_2_3
-import com.vita.healthtracker.data.local.MIGRATION_3_5
-import com.vita.healthtracker.data.local.MIGRATION_4_5
-import com.vita.healthtracker.data.local.MIGRATION_5_6
-import com.vita.healthtracker.data.local.MIGRATION_6_7
-import com.vita.healthtracker.data.local.MIGRATION_7_8
-import com.vita.healthtracker.data.local.MIGRATION_8_9
-import com.vita.healthtracker.data.local.MIGRATION_9_10
-import com.vita.healthtracker.data.local.MIGRATION_10_11
-import com.vita.healthtracker.data.local.MIGRATION_11_12
-import com.vita.healthtracker.data.local.MIGRATION_12_13
-import com.vita.healthtracker.data.local.MIGRATION_13_14
-import com.vita.healthtracker.data.local.MIGRATION_14_15
-import com.vita.healthtracker.data.local.MIGRATION_15_16
+import com.vita.healthtracker.data.local.ALL_VITA_MIGRATIONS
 import com.vita.healthtracker.data.local.VitaDatabase
 import com.vita.healthtracker.data.location.LocationProvider
 import com.vita.healthtracker.data.prefs.SettingsPreferences
@@ -40,6 +26,7 @@ import com.vita.healthtracker.data.garmin.GarminAuthClient
 import com.vita.healthtracker.data.garmin.GarminDataFetcher
 import com.vita.healthtracker.data.garmin.GarminSyncManager
 import com.vita.healthtracker.data.sync.SyncCoordinator
+import com.vita.healthtracker.data.sync.SyncMutex
 import com.vita.healthtracker.data.update.AppUpdateManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +47,7 @@ interface AppContainer {
     val garminAuthClient: GarminAuthClient
     val garminDataFetcher: GarminDataFetcher
     val garminSyncManager: GarminSyncManager
+    val syncMutex: SyncMutex
     val syncCoordinator: SyncCoordinator
     val aiInsightManager: AiInsightManager
     val directApiInsightProvider: DirectApiInsightProvider
@@ -76,23 +64,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val database: VitaDatabase by lazy {
         Room.databaseBuilder(appContext, VitaDatabase::class.java, "vita.db")
-            .addMigrations(
-                MIGRATION_1_3,
-                MIGRATION_2_3,
-                MIGRATION_3_5,
-                MIGRATION_4_5,
-                MIGRATION_5_6,
-                MIGRATION_6_7,
-                MIGRATION_7_8,
-                MIGRATION_8_9,
-                MIGRATION_9_10,
-                MIGRATION_10_11,
-                MIGRATION_11_12,
-                MIGRATION_12_13,
-                MIGRATION_13_14,
-                MIGRATION_14_15,
-                MIGRATION_15_16,
-            )
+            .addMigrations(*ALL_VITA_MIGRATIONS)
             .build()
     }
 
@@ -102,6 +74,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
 
     override val healthRepository: HealthRepository by lazy {
         HealthRepository(
+            database = database,
             healthConnect = healthConnect,
             dailyDao = database.dailyHealthDao(),
             sleepDao = database.sleepDao(),
@@ -138,7 +111,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
     }
 
     override val appleHealthImporter: AppleHealthImporter by lazy {
-        AppleHealthImporter(appContext, healthRepository, cycleRepository, appScope)
+        AppleHealthImporter(appContext, database, healthRepository, cycleRepository, appScope)
     }
 
     override val settingsPreferences: SettingsPreferences by lazy {
@@ -178,6 +151,10 @@ class DefaultAppContainer(context: Context) : AppContainer {
         )
     }
 
+    override val syncMutex: SyncMutex by lazy {
+        SyncMutex()
+    }
+
     override val syncCoordinator: SyncCoordinator by lazy {
         SyncCoordinator(
             context = appContext,
@@ -186,6 +163,7 @@ class DefaultAppContainer(context: Context) : AppContainer {
             cycleRepo = cycleRepository,
             garminAuthClient = garminAuthClient,
             garminSyncManager = garminSyncManager,
+            syncMutex = syncMutex,
         )
     }
 

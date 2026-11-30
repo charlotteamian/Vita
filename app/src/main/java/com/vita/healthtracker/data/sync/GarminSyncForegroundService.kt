@@ -54,7 +54,22 @@ class GarminSyncForegroundService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        return START_STICKY
+        return START_NOT_STICKY
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        handleForegroundTimeout()
+    }
+
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onTimeout(startId: Int) {
+        handleForegroundTimeout()
+    }
+
+    private fun handleForegroundTimeout() {
+        runCatching { (application as? VitaApplication)?.container?.syncCoordinator?.stop() }
+        releaseWakeLock()
+        stopSelf()
     }
 
     override fun onDestroy() {

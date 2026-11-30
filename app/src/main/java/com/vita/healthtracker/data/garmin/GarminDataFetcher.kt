@@ -1,30 +1,40 @@
 package com.vita.healthtracker.data.garmin
 
+import java.io.IOException
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.IOException
 
 class GarminDataFetcher(private val authClient: GarminAuthClient) {
 
     private val fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd")
-    private val garminDateTimeFmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
     private val client = authClient.getClient()
+
+    /**
+     * 严格串行化发往 GarminAuthClient OkHttpClient 的请求 (Semaphore(1)):
+     * 冻结的 GarminAuthClient 内部使用非线程安全的 InMemoryCookieJar (mutableListOf),
+     * 串行访问可避免并发修改抛 ConcurrentModificationException。
+     */
+    private val requestGate = Semaphore(1)
 
     suspend fun fetchDailySummary(date: LocalDate): GarminDailySummary? = withContext(Dispatchers.IO) {
         val dateStr = date.format(fmt)
@@ -36,18 +46,17 @@ class GarminDataFetcher(private val authClient: GarminAuthClient) {
             .addQueryParameter("calendarDate", dateStr)
             .build()
         val req = Request.Builder().url(url).build()
-        val json = client.newCall(req).executeNullableJson() ?: return@withContext null
+        val json = requestGate.withPermit { client.newCall(req).executeNullableJson() } ?: return@withContext null
         if (json.optBoolean("privacyProtected", false)) {
             throw GarminApiException(401, "Garmin 返回 privacyProtected, 请重新登录")
         }
-        val hrFallback = parseDailyHeartRate(date, displayName)
+        val hrFallback = requestGate.withPermit { parseDailyHeartRate(date, displayName) }
         val averageHr = json.optPositiveInt("averageHeartRate")
             ?: json.optPositiveInt("averageHR")
             ?: json.optPositiveInt("avgHeartRate")
             ?: hrFallback?.averageHeartRate
         val restingHr = json.optPositiveInt("restingHeartRate")
-            ?: hrFallback?.restingHeartRate
-            ?: 0
+            ?: hrFallback?.restingHeartRate?.takeIf { it > 0 }
         GarminDailySummary(
             totalSteps = json.optInt("totalSteps", 0),
             totalDistanceMeters = json.optDouble("totalDistanceMeters", 0.0),
@@ -67,22 +76,30 @@ class GarminDataFetcher(private val authClient: GarminAuthClient) {
         ).takeIf { it.hasData }
     }
 
-    /** 心率变异性 (HRV), 单独接口, 拿不到不报错。 */
+    /** 心率变异性 (HRV), 单独接口, 非致命失败返回 null, 取消与 401/403/429 向上抛出。 */
     suspend fun fetchHrv(date: LocalDate): Int? = withContext(Dispatchers.IO) {
-        runCatching {
+        runCatchingGarminNonFatal {
             val dateStr = date.format(fmt)
             val url = authClient.connectApiUrl("hrv-service/hrv/$dateStr")
-            val json = client.newCall(Request.Builder().url(url).build()).executeNullableJson()
-                ?: return@runCatching null
+            val json = requestGate.withPermit {
+                client.newCall(Request.Builder().url(url).build()).executeNullableJson()
+            } ?: return@runCatchingGarminNonFatal null
             json.optJSONObject("hrvSummary")?.firstPositiveInt("lastNightAvg", "weeklyAvg")
-        }.getOrNull()
+        }
     }
 
     suspend fun fetchSleep(date: LocalDate): GarminSleep? = withContext(Dispatchers.IO) {
         val dateStr = date.format(fmt)
-        val url = authClient.connectApiUrl("wellness-service/wellness/dailySleepData/$dateStr")
+        val displayName = authClient.requireDisplayName()
+        val url = authClient.connectApiUrl("wellness-service/wellness/dailySleepData")
+            .toHttpUrl()
+            .newBuilder()
+            .addPathSegment(displayName)
+            .addQueryParameter("date", dateStr)
+            .addQueryParameter("nonSleepBufferMinutes", "60")
+            .build()
         val req = Request.Builder().url(url).build()
-        val json = client.newCall(req).executeNullableJson() ?: return@withContext null
+        val json = requestGate.withPermit { client.newCall(req).executeNullableJson() } ?: return@withContext null
         val dto = json.optJSONObject("dailySleepDTO") ?: return@withContext null
 
         val start = dto.optLong("sleepStartTimestampGMT", 0L)
@@ -114,19 +131,22 @@ class GarminDataFetcher(private val authClient: GarminAuthClient) {
 
     suspend fun fetchActivities(date: LocalDate): List<GarminActivity> = withContext(Dispatchers.IO) {
         val dateStr = date.format(fmt)
-        val filtered = requestActivities(
-            startDate = dateStr,
-            endDate = dateStr,
-            limit = 100,
-        ).filter { it.occursOn(date) }
+        val filtered = requestGate.withPermit {
+            requestActivities(
+                startDate = dateStr,
+                endDate = dateStr,
+                limit = 100,
+            )
+        }.filter { it.occursOn(date) }
 
         // 有些刚上传的活动在 date 参数索引里会短暂查不到, 但最近活动列表已经能看到。
         // 对近两周日期加一个无日期条件的兜底查询, 防止用户刚运动完同步时显示「无新增数据」。
         if (filtered.isNotEmpty() || date.isBefore(LocalDate.now().minusDays(14))) {
             filtered
         } else {
-            requestActivities(startDate = null, endDate = null, limit = 50)
-                .filter { it.occursOn(date) }
+            requestGate.withPermit {
+                requestActivities(startDate = null, endDate = null, limit = 50)
+            }.filter { it.occursOn(date) }
         }
     }
 
@@ -134,7 +154,13 @@ class GarminDataFetcher(private val authClient: GarminAuthClient) {
         val dateStr = date.format(fmt)
         val displayName = authClient.requireDisplayName()
         val urls = listOf(
-            authClient.connectApiUrl("wellness-service/wellness/bodyBattery/reports/daily/$dateStr"),
+            authClient.connectApiUrl("wellness-service/wellness/bodyBattery/reports/daily")
+                .toHttpUrl()
+                .newBuilder()
+                .addQueryParameter("startDate", dateStr)
+                .addQueryParameter("endDate", dateStr)
+                .build()
+                .toString(),
             authClient.connectApiUrl("wellness-service/wellness/bodyBattery/reports/daily")
                 .toHttpUrl()
                 .newBuilder()
@@ -144,11 +170,12 @@ class GarminDataFetcher(private val authClient: GarminAuthClient) {
                 .toString(),
         )
         urls.firstNotNullOfOrNull { url ->
-            runCatching {
-                val json = client.newCall(Request.Builder().url(url).build()).executeNullableJson()
-                    ?: return@runCatching emptyList()
-                json.readBodyBatteryPoints()
-            }.getOrNull()?.takeIf { it.isNotEmpty() }
+            runCatchingGarminNonFatal {
+                val text = requestGate.withPermit {
+                    client.newCall(Request.Builder().url(url).build()).executeNullableJsonText()
+                } ?: return@runCatchingGarminNonFatal emptyList()
+                parseBodyBatteryJson(text)
+            }?.takeIf { it.isNotEmpty() }
         }.orEmpty()
     }
 
@@ -169,38 +196,33 @@ class GarminDataFetcher(private val authClient: GarminAuthClient) {
     }
 
     private suspend fun fetchRawPayloads(endpoints: List<RawEndpoint>): List<GarminRawPayload> = coroutineScope {
-        val gate = Semaphore(4)
         endpoints.map { endpoint ->
             async {
-                gate.withPermit { fetchRawPayload(endpoint) }
+                requestGate.withPermit { fetchRawPayload(endpoint) }
             }
         }.awaitAll().filterNotNull()
     }
 
     private fun fetchRawPayload(endpoint: RawEndpoint): GarminRawPayload? =
-        runCatching {
-            val payload = requestRawJson(endpoint.path, endpoint.params) ?: return@runCatching null
+        runCatchingGarminNonFatal {
+            val payload = requestRawJson(endpoint.path, endpoint.params) ?: return@runCatchingGarminNonFatal null
             GarminRawPayload(
                 categoryKey = endpoint.key,
                 categoryLabel = endpoint.label,
                 endpointPath = endpoint.path,
                 payloadJson = payload,
             )
-        }.getOrElse { e ->
-            val code = (e as? GarminApiException)?.code
-            if (code == 401 || code == 403 || code == 429) throw e
-            null
         }
 
     suspend fun fetchMenstrualData(date: LocalDate): GarminCycle? = withContext(Dispatchers.IO) {
         val dateStr = date.format(fmt)
         val url = authClient.connectApiUrl("periodichealth-service/menstrualcycle/calendar/$dateStr")
         val req = Request.Builder().url(url).build()
-        val json = client.newCall(req).executeNullableJson() ?: return@withContext null
+        val json = requestGate.withPermit { client.newCall(req).executeNullableJson() } ?: return@withContext null
 
         val isPeriodDay = json.optBoolean("isPeriodDay", false)
         val flow = json.optInt("flowAmount", 0)
-        
+
         if (isPeriodDay) GarminCycle(isPeriodDay, flow) else null
     }
 
@@ -252,97 +274,101 @@ class GarminDataFetcher(private val authClient: GarminAuthClient) {
         }
     }.getOrDefault(false)
 
-    private fun rawDailyEndpoints(dateStr: String, displayName: String): List<RawEndpoint> = listOf(
-        RawEndpoint(
-            key = "daily_summary",
-            label = "日汇总",
-            path = "usersummary-service/usersummary/daily/$displayName",
-            params = mapOf("calendarDate" to dateStr),
-        ),
-        RawEndpoint(
-            key = "summary_chart",
-            label = "步数/活动曲线",
-            path = "wellness-service/wellness/dailySummaryChart/$displayName",
-            params = mapOf("date" to dateStr),
-        ),
-        RawEndpoint(
-            key = "heart_rate",
-            label = "全天心率",
-            path = "wellness-service/wellness/dailyHeartRate/$displayName",
-            params = mapOf("date" to dateStr),
-        ),
-        RawEndpoint("stress", "全天压力", "wellness-service/wellness/dailyStress/$dateStr"),
-        RawEndpoint(
-            key = "body_battery",
-            label = "身体电量",
-            path = "wellness-service/wellness/bodyBattery/reports/daily",
-            params = mapOf("startDate" to dateStr, "endDate" to dateStr),
-        ),
-        RawEndpoint("body_battery_events", "身体电量事件", "wellness-service/wellness/bodyBattery/events/$dateStr"),
-        RawEndpoint(
-            key = "sleep",
-            label = "睡眠",
-            path = "wellness-service/wellness/dailySleepData/$displayName",
-            params = mapOf("date" to dateStr, "nonSleepBufferMinutes" to "60"),
-        ),
-        RawEndpoint("hrv", "心率变异性 HRV", "hrv-service/hrv/$dateStr"),
-        RawEndpoint("spo2", "血氧", "wellness-service/wellness/daily/spo2/$dateStr"),
-        RawEndpoint("respiration", "呼吸率", "wellness-service/wellness/daily/respiration/$dateStr"),
-        RawEndpoint("intensity_minutes", "强度活动时间", "wellness-service/wellness/daily/im/$dateStr"),
-        RawEndpoint("floors", "爬楼", "wellness-service/wellness/floorsChartData/daily/$dateStr"),
-        RawEndpoint(
-            key = "daily_events",
-            label = "全天事件",
-            path = "wellness-service/wellness/dailyEvents",
-            params = mapOf("calendarDate" to dateStr),
-        ),
-        RawEndpoint("hydration", "饮水", "usersummary-service/usersummary/hydration/daily/$dateStr"),
-        RawEndpoint(
-            key = "body_composition",
-            label = "体重/身体成分",
-            path = "weight-service/weight/dayview/$dateStr",
-            params = mapOf("includeAll" to "true"),
-        ),
-        RawEndpoint("lifestyle_logging", "生活记录", "lifestylelogging-service/dailyLog/$dateStr"),
-        RawEndpoint("menstrual_dayview", "经期详情", "periodichealth-service/menstrualcycle/dayview/$dateStr"),
-        RawEndpoint("max_metrics", "最大运动指标", "metrics-service/metrics/maxmet/daily/$dateStr/$dateStr"),
-        RawEndpoint("training_readiness", "训练准备度", "metrics-service/metrics/trainingreadiness/$dateStr"),
-        RawEndpoint("training_status", "训练状态", "metrics-service/metrics/trainingstatus/aggregated/$dateStr"),
-        RawEndpoint(
-            key = "endurance_score",
-            label = "耐力分数",
-            path = "metrics-service/metrics/endurancescore",
-            params = mapOf("calendarDate" to dateStr),
-        ),
-        RawEndpoint(
-            key = "hill_score",
-            label = "爬坡分数",
-            path = "metrics-service/metrics/hillscore",
-            params = mapOf("calendarDate" to dateStr),
-        ),
-        RawEndpoint("fitness_age", "健身年龄", "fitnessage-service/fitnessage/$dateStr"),
-        RawEndpoint("nutrition_food", "饮食日志", "nutrition-service/food/logs/$dateStr"),
-        RawEndpoint("nutrition_meals", "餐食", "nutrition-service/meals/$dateStr"),
-        RawEndpoint("nutrition_settings", "营养设置", "nutrition-service/settings/$dateStr"),
-    )
+    private fun rawDailyEndpoints(dateStr: String, displayName: String): List<RawEndpoint> {
+        val encodedName = encodePathSegment(displayName)
+        return listOf(
+            RawEndpoint(
+                key = "daily_summary",
+                label = "日汇总",
+                path = "usersummary-service/usersummary/daily/$encodedName",
+                params = mapOf("calendarDate" to dateStr),
+            ),
+            RawEndpoint(
+                key = "summary_chart",
+                label = "步数/活动曲线",
+                path = "wellness-service/wellness/dailySummaryChart/$encodedName",
+                params = mapOf("date" to dateStr),
+            ),
+            RawEndpoint(
+                key = "heart_rate",
+                label = "全天心率",
+                path = "wellness-service/wellness/dailyHeartRate/$encodedName",
+                params = mapOf("date" to dateStr),
+            ),
+            RawEndpoint("stress", "全天压力", "wellness-service/wellness/dailyStress/$dateStr"),
+            RawEndpoint(
+                key = "body_battery",
+                label = "身体电量",
+                path = "wellness-service/wellness/bodyBattery/reports/daily",
+                params = mapOf("startDate" to dateStr, "endDate" to dateStr),
+            ),
+            RawEndpoint("body_battery_events", "身体电量事件", "wellness-service/wellness/bodyBattery/events/$dateStr"),
+            RawEndpoint(
+                key = "sleep",
+                label = "睡眠",
+                path = "wellness-service/wellness/dailySleepData/$encodedName",
+                params = mapOf("date" to dateStr, "nonSleepBufferMinutes" to "60"),
+            ),
+            RawEndpoint("hrv", "心率变异性 HRV", "hrv-service/hrv/$dateStr"),
+            RawEndpoint("spo2", "血氧", "wellness-service/wellness/daily/spo2/$dateStr"),
+            RawEndpoint("respiration", "呼吸率", "wellness-service/wellness/daily/respiration/$dateStr"),
+            RawEndpoint("intensity_minutes", "强度活动时间", "wellness-service/wellness/daily/im/$dateStr"),
+            RawEndpoint("floors", "爬楼", "wellness-service/wellness/floorsChartData/daily/$dateStr"),
+            RawEndpoint(
+                key = "daily_events",
+                label = "全天事件",
+                path = "wellness-service/wellness/dailyEvents",
+                params = mapOf("calendarDate" to dateStr),
+            ),
+            RawEndpoint("hydration", "饮水", "usersummary-service/usersummary/hydration/daily/$dateStr"),
+            RawEndpoint(
+                key = "body_composition",
+                label = "体重/身体成分",
+                path = "weight-service/weight/dayview/$dateStr",
+                params = mapOf("includeAll" to "true"),
+            ),
+            RawEndpoint("lifestyle_logging", "生活记录", "lifestylelogging-service/dailyLog/$dateStr"),
+            RawEndpoint("menstrual_dayview", "经期详情", "periodichealth-service/menstrualcycle/dayview/$dateStr"),
+            RawEndpoint("max_metrics", "最大运动指标", "metrics-service/metrics/maxmet/daily/$dateStr/$dateStr"),
+            RawEndpoint("training_readiness", "训练准备度", "metrics-service/metrics/trainingreadiness/$dateStr"),
+            RawEndpoint("training_status", "训练状态", "metrics-service/metrics/trainingstatus/aggregated/$dateStr"),
+            RawEndpoint(
+                key = "endurance_score",
+                label = "耐力分数",
+                path = "metrics-service/metrics/endurancescore",
+                params = mapOf("calendarDate" to dateStr),
+            ),
+            RawEndpoint(
+                key = "hill_score",
+                label = "爬坡分数",
+                path = "metrics-service/metrics/hillscore",
+                params = mapOf("calendarDate" to dateStr),
+            ),
+            RawEndpoint("fitness_age", "健身年龄", "fitnessage-service/fitnessage/$dateStr"),
+            RawEndpoint("nutrition_food", "饮食日志", "nutrition-service/food/logs/$dateStr"),
+            RawEndpoint("nutrition_meals", "餐食", "nutrition-service/meals/$dateStr"),
+            RawEndpoint("nutrition_settings", "营养设置", "nutrition-service/settings/$dateStr"),
+        )
+    }
 
     private fun rawActivityEndpoints(activityId: String, activityName: String?): List<RawEndpoint> {
         val labelSuffix = activityName?.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+        val encodedId = encodePathSegment(activityId)
         return listOf(
-            RawEndpoint("activity_summary_$activityId", "运动摘要$labelSuffix", "activity-service/activity/$activityId"),
+            RawEndpoint("activity_summary_$activityId", "运动摘要$labelSuffix", "activity-service/activity/$encodedId"),
             RawEndpoint(
                 key = "activity_details_$activityId",
                 label = "运动图表/轨迹$labelSuffix",
-                path = "activity-service/activity/$activityId/details",
+                path = "activity-service/activity/$encodedId/details",
                 params = mapOf("maxChartSize" to "2000", "maxPolylineSize" to "4000"),
             ),
-            RawEndpoint("activity_splits_$activityId", "运动分段$labelSuffix", "activity-service/activity/$activityId/splits"),
-            RawEndpoint("activity_typed_splits_$activityId", "运动类型分段$labelSuffix", "activity-service/activity/$activityId/typedsplits"),
-            RawEndpoint("activity_split_summaries_$activityId", "分段汇总$labelSuffix", "activity-service/activity/$activityId/split_summaries"),
-            RawEndpoint("activity_weather_$activityId", "运动天气$labelSuffix", "activity-service/activity/$activityId/weather"),
-            RawEndpoint("activity_hr_zones_$activityId", "心率区间$labelSuffix", "activity-service/activity/$activityId/hrTimeInZones"),
-            RawEndpoint("activity_power_zones_$activityId", "功率区间$labelSuffix", "activity-service/activity/$activityId/powerTimeInZones"),
-            RawEndpoint("activity_sets_$activityId", "训练组$labelSuffix", "activity-service/activity/$activityId/exerciseSets"),
+            RawEndpoint("activity_splits_$activityId", "运动分段$labelSuffix", "activity-service/activity/$encodedId/splits"),
+            RawEndpoint("activity_typed_splits_$activityId", "运动类型分段$labelSuffix", "activity-service/activity/$encodedId/typedsplits"),
+            RawEndpoint("activity_split_summaries_$activityId", "分段汇总$labelSuffix", "activity-service/activity/$encodedId/split_summaries"),
+            RawEndpoint("activity_weather_$activityId", "运动天气$labelSuffix", "activity-service/activity/$encodedId/weather"),
+            RawEndpoint("activity_hr_zones_$activityId", "心率区间$labelSuffix", "activity-service/activity/$encodedId/hrTimeInZones"),
+            RawEndpoint("activity_power_zones_$activityId", "功率区间$labelSuffix", "activity-service/activity/$encodedId/powerTimeInZones"),
+            RawEndpoint("activity_sets_$activityId", "训练组$labelSuffix", "activity-service/activity/$encodedId/exerciseSets"),
         )
     }
 
@@ -361,7 +387,7 @@ class GarminDataFetcher(private val authClient: GarminAuthClient) {
         val json = client.newCall(Request.Builder().url(builder.build()).build()).executeNullableJsonArray()
             ?: return emptyList()
         return (0 until json.length()).mapNotNull { index ->
-            json.optJSONObject(index)?.toGarminActivity()
+            json.optJSONObject(index)?.let { parseGarminActivity(it) }
         }
     }
 
@@ -371,22 +397,24 @@ class GarminDataFetcher(private val authClient: GarminAuthClient) {
         return "HTTP $code ${message.ifBlank { "Garmin API 请求失败" }}$retryAfter ${bodyText.take(160)}".trim()
     }
 
-    private fun parseDailyHeartRate(date: LocalDate, displayName: String): GarminHeartRateSummary? = runCatching {
-        val dateStr = date.format(fmt)
-        val url = authClient.connectApiUrl("wellness-service/wellness/dailyHeartRate")
-            .toHttpUrl()
-            .newBuilder()
-            .addPathSegment(displayName)
-            .addQueryParameter("date", dateStr)
-            .build()
-        val json = client.newCall(Request.Builder().url(url).build()).executeNullableJson() ?: return@runCatching null
-        val values = json.optJSONArray("heartRateValues").readHeartRateValues()
-        val average = values.takeIf { it.isNotEmpty() }?.average()?.toInt()
-        val resting = json.optPositiveInt("restingHeartRate")
-            ?: json.optPositiveInt("restingHR")
-            ?: values.takeIf { it.isNotEmpty() }?.minOrNull()
-        if (average == null && resting == null) null else GarminHeartRateSummary(average, resting)
-    }.getOrNull()
+    private fun parseDailyHeartRate(date: LocalDate, displayName: String): GarminHeartRateSummary? =
+        runCatchingGarminNonFatal {
+            val dateStr = date.format(fmt)
+            val url = authClient.connectApiUrl("wellness-service/wellness/dailyHeartRate")
+                .toHttpUrl()
+                .newBuilder()
+                .addPathSegment(displayName)
+                .addQueryParameter("date", dateStr)
+                .build()
+            val json = client.newCall(Request.Builder().url(url).build()).executeNullableJson()
+                ?: return@runCatchingGarminNonFatal null
+            val values = json.optJSONArray("heartRateValues").readHeartRateValues()
+            val average = values.takeIf { it.isNotEmpty() }?.average()?.toInt()
+            val resting = json.optPositiveInt("restingHeartRate")
+                ?: json.optPositiveInt("restingHR")
+                ?: values.takeIf { it.isNotEmpty() }?.minOrNull()
+            if (average == null && resting == null) null else GarminHeartRateSummary(average, resting)
+        }
 
     private fun JSONArray?.readHeartRateValues(): List<Int> {
         if (this == null) return emptyList()
@@ -404,175 +432,261 @@ class GarminDataFetcher(private val authClient: GarminAuthClient) {
         return out
     }
 
-    private fun JSONObject.optPositiveInt(name: String): Int? =
-        optInt(name, 0).takeIf { it > 0 }
-
-    /** 依次尝试多个候选字段名, 返回第一个 > 0 的整数。 */
-    private fun JSONObject.firstPositiveInt(vararg names: String): Int? {
-        for (n in names) {
-            val v = optInt(n, 0)
-            if (v > 0) return v
-        }
-        return null
-    }
-
-    /** 依次尝试多个候选字段名, 返回第一个 > 0 的浮点数。 */
-    private fun JSONObject.firstPositiveDouble(vararg names: String): Double? {
-        for (n in names) {
-            val v = optDouble(n, 0.0)
-            if (v > 0.0) return v
-        }
-        return null
-    }
-
-    private fun JSONObject.toGarminActivity(): GarminActivity? {
-        val activityId = firstPositiveLong("activityId", "activityPk", "id") ?: return null
-        val rawGmt = optString("startTimeGMT", "")
-            .ifBlank { optString("beginTimestamp", "") }
-        val rawLocal = optString("startTimeLocal", "")
-        val startEpochMs = parseGarminTime(
-            rawGmt.ifBlank { rawLocal }
-        ) ?: return null
-        val durationSec = firstPositiveDouble("duration", "movingDuration", "elapsedDuration") ?: 0.0
-        val elapsedSec = firstPositiveDouble("elapsedDuration")
-        val movingSec = firstPositiveDouble("movingDuration")
-        val endEpochMs = startEpochMs + ((elapsedSec ?: durationSec).toLong() * 1000L).coerceAtLeast(0L)
-        val activeCalories = firstPositiveDouble("calories", "activeKilocalories", "activeCalories")
-        val bmrCalories = firstPositiveDouble("bmrCalories", "bmrKilocalories")
-        val totalCalories = firstPositiveDouble("totalCalories", "totalKilocalories")
-            ?: listOfNotNull(activeCalories, bmrCalories).takeIf { it.isNotEmpty() }?.sum()
-        val type = optJSONObject("activityType")?.optString("typeKey")
-            ?.takeIf { it.isNotBlank() }
-            ?: optJSONObject("activityType")?.optInt("typeId", 0)?.takeIf { it > 0 }?.toString()
-            ?: optString("activityType", "").takeIf { it.isNotBlank() }
-            ?: "other"
-
-        return GarminActivity(
-            id = activityId.toString(),
-            type = type,
-            name = optString("activityName", "").takeIf { it.isNotBlank() },
-            note = firstNonBlankString(
-                "description",
-                "activityDescription",
-                "comments",
-                "comment",
-                "notes",
-                "note",
-                "activityNote",
-            ),
-            localDate = parseGarminActivityLocalDate(rawLocal, optString("calendarDate", "")),
-            startEpochMs = startEpochMs,
-            endEpochMs = endEpochMs,
-            durationMinutes = (durationSec / 60.0).toLong().coerceAtLeast(0L),
-            elapsedMinutes = elapsedSec?.let { (it / 60.0).toLong().coerceAtLeast(0L) },
-            movingMinutes = movingSec?.let { (it / 60.0).toLong().coerceAtLeast(0L) },
-            distanceMeters = firstPositiveDouble("distance"),
-            activeCalories = activeCalories,
-            bmrCalories = bmrCalories,
-            totalCalories = totalCalories,
-            avgHeartRate = firstPositiveInt("averageHR", "averageHeartRate", "avgHr"),
-            maxHeartRate = firstPositiveInt("maxHR", "maxHeartRate"),
-            steps = firstPositiveLong("steps"),
-            avgCadence = firstPositiveDouble("averageRunningCadenceInStepsPerMinute", "averageCadence", "avgCadence"),
-            maxCadence = firstPositiveDouble("maxRunningCadenceInStepsPerMinute", "maxCadence"),
-            avgSpeed = firstPositiveDouble("averageSpeed", "avgSpeed"),
-            maxSpeed = firstPositiveDouble("maxSpeed"),
-            elevationGainMeters = firstPositiveDouble("elevationGain"),
-            elevationLossMeters = firstPositiveDouble("elevationLoss"),
-            minElevationMeters = firstPositiveDouble("minElevation"),
-            maxElevationMeters = firstPositiveDouble("maxElevation"),
-            trainingEffect = firstPositiveDouble("aerobicTrainingEffect", "trainingEffect"),
-            anaerobicTrainingEffect = firstPositiveDouble("anaerobicTrainingEffect"),
-            avgStrideLengthMeters = firstPositiveDouble("avgStrideLength", "averageStrideLength"),
-            avgPowerWatts = firstPositiveDouble("avgPower", "averagePower"),
-            maxPowerWatts = firstPositiveDouble("maxPower"),
-            sweatLossMl = firstPositiveDouble("waterEstimated", "sweatLoss"),
-        )
-    }
-
-    private fun JSONObject.firstPositiveLong(vararg names: String): Long? {
-        for (n in names) {
-            val v = optLong(n, 0L)
-            if (v > 0L) return v
-        }
-        return null
-    }
-
-    private fun JSONObject.firstNonBlankString(vararg names: String): String? {
-        for (name in names) {
-            val value = optString(name, "").trim()
-            if (value.isNotBlank() && value != "null") return value
-        }
-        return null
-    }
-
-    private fun parseGarminTime(raw: String): Long? = runCatching {
-        val clean = raw.trim()
-        when {
-            clean.isBlank() -> null
-            clean.endsWith("Z") -> java.time.Instant.parse(clean).toEpochMilli()
-            clean.contains("T") -> LocalDateTime.parse(clean.substringBefore(".").replace("Z", "")).toInstant(ZoneOffset.UTC).toEpochMilli()
-            else -> LocalDateTime.parse(clean, garminDateTimeFmt).toInstant(ZoneOffset.UTC).toEpochMilli()
-        }
-    }.getOrNull()
-
-    private fun parseGarminActivityLocalDate(rawLocal: String, rawCalendarDate: String): LocalDate? =
-        runCatching {
-            rawCalendarDate.takeIf { it.isNotBlank() }?.let(LocalDate::parse)
-                ?: rawLocal.takeIf { it.isNotBlank() }
-                    ?.let { LocalDateTime.parse(it, garminDateTimeFmt).toLocalDate() }
-        }.getOrNull()
-
     private fun GarminActivity.occursOn(date: LocalDate): Boolean =
         localDate == date ||
             Instant.ofEpochMilli(startEpochMs).atZone(ZoneId.systemDefault()).toLocalDate() == date
 
-    private fun JSONObject.readBodyBatteryPoints(): List<GarminBodyBatteryPoint> {
-        val arrays = listOfNotNull(
-            optJSONArray("bodyBatteryValuesArray"),
-            optJSONArray("bodyBatteryValues"),
-            optJSONArray("bodyBatteryValueDescriptorDTOList"),
-            optJSONArray("allDayBodyBattery"),
-        )
-        return arrays.flatMap { values ->
-            (0 until values.length()).mapNotNull { index ->
-                val item = values.opt(index)
-                when (item) {
-                    is JSONArray -> {
-                        val time = item.opt(0).toEpochFromGarminValue()
-                        val level = item.optInt(1, 0).takeIf { it in 1..100 }
-                        if (time != null && level != null) GarminBodyBatteryPoint(time, level) else null
+    companion object {
+        private val garminDateTimeFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+
+        internal fun encodePathSegment(segment: String): String =
+            URLEncoder.encode(segment, StandardCharsets.UTF_8.name()).replace("+", "%20")
+
+        internal fun parseGarminTime(
+            raw: String,
+            isLocalTime: Boolean = false,
+            zone: ZoneId = ZoneId.systemDefault(),
+        ): Long? = runCatching {
+            val clean = raw.trim()
+            when {
+                clean.isBlank() -> null
+                clean.all { it.isDigit() } -> {
+                    val v = clean.toLongOrNull() ?: return@runCatching null
+                    when {
+                        v <= 0L -> null
+                        v > 1_000_000_000_000L -> v
+                        else -> v * 1000L
                     }
-                    is JSONObject -> {
-                        val time = (
-                            item.opt("timestamp")
-                                ?: item.opt("startGMT")
-                                ?: item.opt("calendarDate")
-                                ?: item.opt("time")
-                        ).toEpochFromGarminValue()
-                        val level = item.firstPositiveInt("bodyBatteryLevel", "bodyBattery", "value", "level")
-                            ?.takeIf { it in 1..100 }
-                        if (time != null && level != null) GarminBodyBatteryPoint(time, level) else null
+                }
+                clean.endsWith("Z") -> Instant.parse(clean).toEpochMilli()
+                clean.contains("T") -> {
+                    runCatching { OffsetDateTime.parse(clean).toInstant().toEpochMilli() }.getOrElse {
+                        val ldt = LocalDateTime.parse(clean.substringBefore("."))
+                        if (isLocalTime) ldt.atZone(zone).toInstant().toEpochMilli()
+                        else ldt.toInstant(ZoneOffset.UTC).toEpochMilli()
                     }
-                    else -> null
+                }
+                else -> {
+                    val ldt = LocalDateTime.parse(clean, garminDateTimeFmt)
+                    if (isLocalTime) ldt.atZone(zone).toInstant().toEpochMilli()
+                    else ldt.toInstant(ZoneOffset.UTC).toEpochMilli()
                 }
             }
-        }.distinctBy { it.timeEpochMs }.sortedBy { it.timeEpochMs }
-    }
+        }.getOrNull()
 
-    private fun Any?.toEpochFromGarminValue(): Long? = when (this) {
-        is Number -> {
-            val v = toLong()
-            when {
-                v <= 0L -> null
-                v > 1_000_000_000_000L -> v
-                else -> v * 1000L
+        internal fun parseBodyBatteryJson(text: String): List<GarminBodyBatteryPoint> {
+            val trimmed = text.trim()
+            if (trimmed.isEmpty()) return emptyList()
+            val points = when {
+                trimmed.startsWith("[") -> {
+                    val root = JSONArray(trimmed)
+                    buildList {
+                        for (i in 0 until root.length()) {
+                            when (val elem = root.opt(i)) {
+                                is JSONObject -> {
+                                    val nested = elem.readBodyBatteryPoints()
+                                    if (nested.isNotEmpty()) {
+                                        addAll(nested)
+                                    } else {
+                                        elem.toSingleBodyBatteryPoint()?.let(::add)
+                                    }
+                                }
+                                is JSONArray -> {
+                                    val time = elem.opt(0).toEpochFromGarminValue()
+                                    val level = elem.optInt(1, 0).takeIf { it in 1..100 }
+                                    if (time != null && level != null) add(GarminBodyBatteryPoint(time, level))
+                                }
+                            }
+                        }
+                    }
+                }
+                trimmed.startsWith("{") -> JSONObject(trimmed).readBodyBatteryPoints()
+                else -> emptyList()
             }
+            return points.distinctBy { it.timeEpochMs }.sortedBy { it.timeEpochMs }
         }
-        is String -> parseGarminTime(this)
-        else -> null
+
+        internal fun parseGarminActivity(
+            json: JSONObject,
+            zone: ZoneId = ZoneId.systemDefault(),
+        ): GarminActivity? {
+            val activityId = json.firstPositiveLong("activityId", "activityPk", "id") ?: return null
+            val rawGmt = json.optString("startTimeGMT", "").takeIf { it.isNotBlank() && it != "null" }
+            val beginTs = json.firstPositiveLong("beginTimestamp")
+            val rawLocal = json.optString("startTimeLocal", "").takeIf { it.isNotBlank() && it != "null" }
+            val startEpochMs = rawGmt?.let { parseGarminTime(it, isLocalTime = false, zone = zone) }
+                ?: beginTs?.let { if (it > 1_000_000_000_000L) it else it * 1000L }
+                ?: rawLocal?.let { parseGarminTime(it, isLocalTime = true, zone = zone) }
+                ?: return null
+            val durationSec = json.firstPositiveDouble("duration", "movingDuration", "elapsedDuration") ?: 0.0
+            val elapsedSec = json.firstPositiveDouble("elapsedDuration")
+            val movingSec = json.firstPositiveDouble("movingDuration")
+            val endEpochMs = startEpochMs + ((elapsedSec ?: durationSec).toLong() * 1000L).coerceAtLeast(0L)
+
+            // Garmin 活动里的 "calories" 已包含 BMR (总消耗), 不能再把 bmrCalories 叠加一次。
+            val explicitTotal = json.firstPositiveDouble("totalCalories", "totalKilocalories", "calories")
+            val bmrCalories = json.firstPositiveDouble("bmrCalories", "bmrKilocalories")
+            val explicitActive = json.firstPositiveDouble("activeKilocalories", "activeCalories")
+            val activeCalories = explicitActive ?: if (explicitTotal != null && bmrCalories != null) {
+                (explicitTotal - bmrCalories).takeIf { it > 0.0 } ?: explicitTotal
+            } else {
+                explicitTotal
+            }
+            val totalCalories = explicitTotal
+                ?: listOfNotNull(explicitActive, bmrCalories).takeIf { it.isNotEmpty() }?.sum()
+
+            val type = json.optJSONObject("activityType")?.optString("typeKey")
+                ?.takeIf { it.isNotBlank() }
+                ?: json.optJSONObject("activityType")?.optInt("typeId", 0)?.takeIf { it > 0 }?.toString()
+                ?: json.optString("activityType", "").takeIf { it.isNotBlank() }
+                ?: "other"
+
+            return GarminActivity(
+                id = activityId.toString(),
+                type = type,
+                name = json.optString("activityName", "").takeIf { it.isNotBlank() },
+                note = json.firstNonBlankString(
+                    "description",
+                    "activityDescription",
+                    "comments",
+                    "comment",
+                    "notes",
+                    "note",
+                    "activityNote",
+                ),
+                localDate = parseGarminActivityLocalDate(rawLocal.orEmpty(), json.optString("calendarDate", "")),
+                startEpochMs = startEpochMs,
+                endEpochMs = endEpochMs,
+                durationMinutes = (durationSec / 60.0).toLong().coerceAtLeast(0L),
+                elapsedMinutes = elapsedSec?.let { (it / 60.0).toLong().coerceAtLeast(0L) },
+                movingMinutes = movingSec?.let { (it / 60.0).toLong().coerceAtLeast(0L) },
+                distanceMeters = json.firstPositiveDouble("distance"),
+                activeCalories = activeCalories,
+                bmrCalories = bmrCalories,
+                totalCalories = totalCalories,
+                avgHeartRate = json.firstPositiveInt("averageHR", "averageHeartRate", "avgHr"),
+                maxHeartRate = json.firstPositiveInt("maxHR", "maxHeartRate"),
+                steps = json.firstPositiveLong("steps"),
+                avgCadence = json.firstPositiveDouble("averageRunningCadenceInStepsPerMinute", "averageCadence", "avgCadence"),
+                maxCadence = json.firstPositiveDouble("maxRunningCadenceInStepsPerMinute", "maxCadence"),
+                avgSpeed = json.firstPositiveDouble("averageSpeed", "avgSpeed"),
+                maxSpeed = json.firstPositiveDouble("maxSpeed"),
+                elevationGainMeters = json.firstPositiveDouble("elevationGain"),
+                elevationLossMeters = json.firstPositiveDouble("elevationLoss"),
+                minElevationMeters = json.firstPositiveDouble("minElevation"),
+                maxElevationMeters = json.firstPositiveDouble("maxElevation"),
+                trainingEffect = json.firstPositiveDouble("aerobicTrainingEffect", "trainingEffect"),
+                anaerobicTrainingEffect = json.firstPositiveDouble("anaerobicTrainingEffect"),
+                avgStrideLengthMeters = json.firstPositiveDouble("avgStrideLength", "averageStrideLength"),
+                avgPowerWatts = json.firstPositiveDouble("avgPower", "averagePower"),
+                maxPowerWatts = json.firstPositiveDouble("maxPower"),
+                sweatLossMl = json.firstPositiveDouble("waterEstimated", "sweatLoss"),
+            )
+        }
+
+        private fun parseGarminActivityLocalDate(rawLocal: String, rawCalendarDate: String): LocalDate? =
+            runCatching {
+                rawCalendarDate.takeIf { it.isNotBlank() }?.let(LocalDate::parse)
+                    ?: rawLocal.takeIf { it.isNotBlank() }
+                        ?.let { LocalDateTime.parse(it, garminDateTimeFmt).toLocalDate() }
+            }.getOrNull()
+
+        private fun JSONObject.readBodyBatteryPoints(): List<GarminBodyBatteryPoint> {
+            val arrays = listOfNotNull(
+                optJSONArray("bodyBatteryValuesArray"),
+                optJSONArray("bodyBatteryValues"),
+                optJSONArray("bodyBatteryValueDescriptorDTOList"),
+                optJSONArray("allDayBodyBattery"),
+            )
+            return arrays.flatMap { values ->
+                (0 until values.length()).mapNotNull { index ->
+                    val item = values.opt(index)
+                    when (item) {
+                        is JSONArray -> {
+                            val time = item.opt(0).toEpochFromGarminValue()
+                            val level = item.optInt(1, 0).takeIf { it in 1..100 }
+                            if (time != null && level != null) GarminBodyBatteryPoint(time, level) else null
+                        }
+                        is JSONObject -> item.toSingleBodyBatteryPoint()
+                        else -> null
+                    }
+                }
+            }.distinctBy { it.timeEpochMs }.sortedBy { it.timeEpochMs }
+        }
+
+        private fun JSONObject.toSingleBodyBatteryPoint(): GarminBodyBatteryPoint? {
+            val time = (
+                opt("timestamp")
+                    ?: opt("startGMT")
+                    ?: opt("calendarDate")
+                    ?: opt("time")
+            ).toEpochFromGarminValue()
+            val level = firstPositiveInt("bodyBatteryLevel", "bodyBattery", "value", "level")
+                ?.takeIf { it in 1..100 }
+            return if (time != null && level != null) GarminBodyBatteryPoint(time, level) else null
+        }
+
+        private fun Any?.toEpochFromGarminValue(): Long? = when (this) {
+            is Number -> {
+                val v = toLong()
+                when {
+                    v <= 0L -> null
+                    v > 1_000_000_000_000L -> v
+                    else -> v * 1000L
+                }
+            }
+            is String -> parseGarminTime(this)
+            else -> null
+        }
+
+        private fun JSONObject.optPositiveInt(name: String): Int? =
+            optInt(name, 0).takeIf { it > 0 }
+
+        private fun JSONObject.firstPositiveInt(vararg names: String): Int? {
+            for (n in names) {
+                val v = optInt(n, 0)
+                if (v > 0) return v
+            }
+            return null
+        }
+
+        private fun JSONObject.firstPositiveLong(vararg names: String): Long? {
+            for (n in names) {
+                val v = optLong(n, 0L)
+                if (v > 0L) return v
+            }
+            return null
+        }
+
+        private fun JSONObject.firstPositiveDouble(vararg names: String): Double? {
+            for (n in names) {
+                val v = optDouble(n, 0.0)
+                if (v > 0.0) return v
+            }
+            return null
+        }
+
+        private fun JSONObject.firstNonBlankString(vararg names: String): String? {
+            for (name in names) {
+                val value = optString(name, "").trim()
+                if (value.isNotBlank() && value != "null") return value
+            }
+            return null
+        }
     }
 }
+
+internal inline fun <T> runCatchingGarminNonFatal(block: () -> T): T? =
+    try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: GarminApiException) {
+        if (e.code == 401 || e.code == 403 || e.code == 429) throw e
+        null
+    } catch (_: Exception) {
+        null
+    }
 
 class GarminApiException(val code: Int, message: String) : IOException(message)
 
@@ -583,7 +697,7 @@ data class GarminDailySummary(
     val totalKilocalories: Int,
     val activeMinutes: Long,
     val averageHeartRate: Int?,
-    val restingHeartRate: Int,
+    val restingHeartRate: Int?,
     val floorsAscended: Double,
     val avgStress: Int? = null,
     val maxStress: Int? = null,
@@ -604,7 +718,7 @@ data class GarminDailySummary(
             activeKilocalories > 0 ||
             activeMinutes > 0 ||
             (averageHeartRate ?: 0) > 0 ||
-            restingHeartRate > 0 ||
+            (restingHeartRate ?: 0) > 0 ||
             floorsAscended > 0.0 ||
             (avgStress ?: 0) > 0 ||
             (maxStress ?: 0) > 0 ||
@@ -625,7 +739,7 @@ data class GarminSleep(
 
 data class GarminCycle(
     val isPeriodDay: Boolean,
-    val flow: Int
+    val flow: Int,
 )
 
 data class GarminActivity(

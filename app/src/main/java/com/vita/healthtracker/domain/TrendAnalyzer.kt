@@ -11,7 +11,6 @@ import kotlin.math.roundToInt
 /**
  * 「身体趋势」分析: 近 30 天均值 vs 上一个 30 天 (31~60 天前),
  * 反映近期作息/训练负荷的中期变化, 主要供今日洞察判断「单日波动 vs 持续走弱」。
- * (多年尺度的长期变化由 LongTermTrendAnalyzer 在趋势页负责。)
  *
  * 纯函数、不可变, 不读数据库; 数据由 ViewModel 注入。窗口任一侧样本不足则该维度跳过,
  * 全部不足时返回 null。
@@ -47,10 +46,16 @@ object TrendAnalyzer {
             val d = runCatching { LocalDate.parse(it.date) }.getOrNull()
             d != null && !d.isBefore(start) && !d.isAfter(end)
         }
-        fun sleepIn(start: LocalDate, end: LocalDate) = sleeps.filter { s ->
-            val d = sleepDisplayDate(s, zone)
-            s.totalMinutes > 0 && d != null && !d.isBefore(start) && !d.isAfter(end)
-        }
+        // 睡眠按醒来日期去重取最长主睡眠，剔除 >16h (960 min) 异常值与软删记录。
+        fun sleepIn(start: LocalDate, end: LocalDate): List<SleepSession> = sleeps
+            .asSequence()
+            .filter { !it.isDeleted && it.totalMinutes in 1L..MAX_VALID_SLEEP_MINUTES }
+            .mapNotNull { s ->
+                val d = sleepDisplayDate(s, zone)
+                d?.takeIf { !it.isBefore(start) && !it.isAfter(end) }?.let { it to s }
+            }
+            .groupBy({ it.first }, { it.second })
+            .mapNotNull { (_, daySleeps) -> daySleeps.maxByOrNull { it.totalMinutes } }
 
         val curDaily = dailyIn(curStart, curEnd)
         val baseDaily = dailyIn(baseStart, baseEnd)
@@ -209,6 +214,8 @@ object TrendAnalyzer {
         val start = Instant.ofEpochMilli(sleep.startEpochMs).atZone(zone).toLocalDate()
         if (sleep.endEpochMs > sleep.startEpochMs) end else start
     }.getOrNull()
+
+    private const val MAX_VALID_SLEEP_MINUTES = 16L * 60L
 }
 
 /** 指标的「好方向」: 越高越好 / 越低越好 / 中性 (只报变化不判好坏)。 */

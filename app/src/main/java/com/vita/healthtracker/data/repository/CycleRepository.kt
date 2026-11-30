@@ -1,7 +1,6 @@
 package com.vita.healthtracker.data.repository
 
 import androidx.health.connect.client.records.MenstruationFlowRecord
-import androidx.health.connect.client.records.metadata.Metadata
 import com.vita.healthtracker.data.healthconnect.HealthConnectManager
 import com.vita.healthtracker.data.local.dao.CycleDao
 import com.vita.healthtracker.data.local.entity.CycleEntry
@@ -11,6 +10,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.Flow
 
 class CycleRepository(
@@ -24,40 +24,47 @@ class CycleRepository(
     fun observeRange(from: LocalDate, to: LocalDate): Flow<List<CycleEntry>> =
         dao.rangeFlow(from.format(fmt), to.format(fmt))
 
+    suspend fun hasPeriodOn(date: LocalDate): Boolean {
+        val entry = dao.forDate(date.format(fmt)) ?: return false
+        return entry.flow > 0 && !CycleLogLogic.isIntermenstrualBleeding(entry)
+    }
+
     suspend fun upsert(entry: CycleEntry) {
         dao.upsert(entry)
-        // 同步写回 Health Connect (除了已经从 HC 拉来的)
-        if (
-            entry.source == "manual" &&
-            entry.flow > 0 &&
-            !CycleLogLogic.isIntermenstrualBleeding(entry)
-        ) {
-            val day = LocalDate.parse(entry.date)
-            val zone = ZoneId.systemDefault()
-            val start = day.atStartOfDay(zone).toInstant()
-            val end = day.plusDays(1).atStartOfDay(zone).toInstant().minusMillis(1)
-            val flow = when (entry.flow) {
-                1, 2 -> MenstruationFlowRecord.FLOW_LIGHT
-                3 -> MenstruationFlowRecord.FLOW_MEDIUM
-                4 -> MenstruationFlowRecord.FLOW_HEAVY
-                else -> MenstruationFlowRecord.FLOW_LIGHT
-            }
-            healthConnect.writeMenstruationFlow(
-                listOf(
-                    MenstruationFlowRecord(
-                        time = start,
-                        zoneOffset = ZoneOffset.from(start.atZone(zone)),
-                        flow = flow,
-                        metadata = Metadata(),
+        // 同步写回 Health Connect (除了已经从 HC 拉来的); 使用确定性 clientRecordId 避免重复写入。
+        if (entry.source == "manual") {
+            val clientRecordId = clientRecordIdForDate(entry.date)
+            if (entry.flow > 0 && !CycleLogLogic.isIntermenstrualBleeding(entry)) {
+                val day = LocalDate.parse(entry.date)
+                val zone = ZoneId.systemDefault()
+                val start = day.atStartOfDay(zone).toInstant()
+                val flow = when (entry.flow) {
+                    1, 2 -> MenstruationFlowRecord.FLOW_LIGHT
+                    3 -> MenstruationFlowRecord.FLOW_MEDIUM
+                    4 -> MenstruationFlowRecord.FLOW_HEAVY
+                    else -> MenstruationFlowRecord.FLOW_LIGHT
+                }
+                healthConnect.writeMenstruationFlow(
+                    listOf(
+                        MenstruationFlowRecord(
+                            time = start,
+                            zoneOffset = ZoneOffset.from(start.atZone(zone)),
+                            flow = flow,
+                            metadata = HealthConnectManager.manualEntryMetadata(
+                                clientRecordId = clientRecordId,
+                            ),
+                        )
                     )
                 )
-            )
+            } else {
+                healthConnect.deleteMenstruationByClientRecordId(clientRecordId)
+            }
         }
     }
 
     /**
      * 外部导入 (Apple / Garmin / HC) 只补充周期数据, 不覆盖用户在 Vita 里手动改过的日期。
-     * 这和运动明细里的自定义分类/备注一样, 用户整理过的数据应当稳定保留。
+     * 合并外部数据时保留已有的 isPeriodStart = true 标记，不盲目写回 false。
      */
     suspend fun upsertExternalPreservingManual(entries: List<CycleEntry>) {
         if (entries.isEmpty()) return
@@ -67,13 +74,30 @@ class CycleRepository(
             when {
                 old?.source == "manual" -> null
                 old == null -> incoming
-                else -> incoming.copy(
-                    notes = old.notes ?: incoming.notes,
-                    symptomsCsv = old.symptomsCsv ?: incoming.symptomsCsv,
-                )
+                else -> {
+                    val oldIsSpotting = CycleLogLogic.isIntermenstrualBleeding(old)
+                    val incomingIsSpotting = CycleLogLogic.isIntermenstrualBleeding(incoming)
+                    val mergedRecordType = when {
+                        !oldIsSpotting && old.flow > 0 -> CycleEntry.RECORD_TYPE_PERIOD
+                        !incomingIsSpotting && incoming.flow > 0 -> CycleEntry.RECORD_TYPE_PERIOD
+                        oldIsSpotting || incomingIsSpotting -> CycleEntry.RECORD_TYPE_SPOTTING
+                        else -> incoming.recordType
+                    }
+                    incoming.copy(
+                        flow = maxOf(old.flow, incoming.flow),
+                        isPeriodStart = old.isPeriodStart || incoming.isPeriodStart,
+                        notes = old.notes ?: incoming.notes,
+                        symptomsCsv = old.symptomsCsv ?: incoming.symptomsCsv,
+                        recordType = mergedRecordType,
+                    )
+                }
             }
         }
-        if (merged.isNotEmpty()) dao.upsertAll(merged)
+        if (merged.isNotEmpty()) {
+            merged.chunked(SQLITE_BIND_CHUNK_SIZE).forEach { chunk ->
+                dao.upsertAll(chunk)
+            }
+        }
     }
 
     /**
@@ -97,22 +121,55 @@ class CycleRepository(
                 MenstruationFlowRecord.FLOW_LIGHT -> 2
                 else -> 1
             }
+            val existing = byDate[d]
             byDate[d] = CycleEntry(
                 date = d,
-                flow = severity,
-                isPeriodStart = false,
+                flow = maxOf(existing?.flow ?: 0, severity),
+                isPeriodStart = existing?.isPeriodStart ?: false,
                 source = "health_connect",
+                recordType = CycleEntry.RECORD_TYPE_PERIOD,
             )
         }
+        // 将 MenstruationPeriodRecord 按 startTime..endTime 逐日展开，不再只记首日。
         periodRecords.forEach { p ->
-            val start = p.startTime.atZone(zone).toLocalDate().format(fmt)
-            byDate[start] = (byDate[start] ?: CycleEntry(start, 2, false, source = "health_connect"))
-                .copy(isPeriodStart = true)
+            val startDate = p.startTime.atZone(zone).toLocalDate()
+            val adjustedEnd = if (p.endTime.isAfter(p.startTime)) p.endTime.minusNanos(1) else p.endTime
+            val rawEndDate = adjustedEnd.atZone(zone).toLocalDate()
+            val endDate = if (rawEndDate.isBefore(startDate)) startDate else rawEndDate
+            val spanDays = ChronoUnit.DAYS.between(startDate, endDate).coerceIn(0L, MAX_PERIOD_EXPAND_DAYS)
+            for (offset in 0L..spanDays) {
+                val key = startDate.plusDays(offset).format(fmt)
+                val existing = byDate[key]
+                val isStart = offset == 0L
+                byDate[key] = if (existing != null) {
+                    existing.copy(
+                        flow = existing.flow.coerceAtLeast(2),
+                        isPeriodStart = existing.isPeriodStart || isStart,
+                        recordType = CycleEntry.RECORD_TYPE_PERIOD,
+                    )
+                } else {
+                    CycleEntry(
+                        date = key,
+                        flow = 2,
+                        isPeriodStart = isStart,
+                        source = "health_connect",
+                        recordType = CycleEntry.RECORD_TYPE_PERIOD,
+                    )
+                }
+            }
         }
         upsertExternalPreservingManual(byDate.values.toList())
     }
 
     suspend fun delete(date: String) {
         dao.deleteForDate(date)
+        healthConnect.deleteMenstruationByClientRecordId(clientRecordIdForDate(date))
+    }
+
+    companion object {
+        private const val SQLITE_BIND_CHUNK_SIZE = 500
+        private const val MAX_PERIOD_EXPAND_DAYS = 31L
+
+        fun clientRecordIdForDate(date: String): String = "vita-cycle-$date"
     }
 }

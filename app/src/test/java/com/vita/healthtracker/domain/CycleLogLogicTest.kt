@@ -10,15 +10,21 @@ import org.junit.Test
 class CycleLogLogicTest {
 
     @Test
-    fun `spotting entries are excluded from period groups`() {
+    fun `spotting entries with typed recordType are excluded from period groups even without legacy note`() {
         val entries = listOf(
             CycleEntry(
                 date = "2026-06-06",
                 flow = 1,
                 isPeriodStart = false,
-                notes = CycleLogLogic.NOTE_INTERMENSTRUAL_BLEEDING,
+                notes = null,
+                recordType = CycleEntry.RECORD_TYPE_SPOTTING,
             ),
-            CycleEntry(date = "2026-06-09", flow = 4, isPeriodStart = true),
+            CycleEntry(
+                date = "2026-06-09",
+                flow = 4,
+                isPeriodStart = true,
+                recordType = CycleEntry.RECORD_TYPE_PERIOD,
+            ),
         )
 
         val periods = CycleLogLogic.groupIntoPeriods(entries)
@@ -28,10 +34,38 @@ class CycleLogLogicTest {
         assertEquals(LocalDate.parse("2026-06-09"), periods.single().startDate)
         assertEquals(1, periods.single().days)
         assertEquals(listOf("2026-06-06"), spotting.map { it.date })
+        assertTrue(CycleLogLogic.isIntermenstrualBleeding(entries.first()))
     }
 
     @Test
-    fun `spotting entry ignores period start and keeps symptoms`() {
+    fun `legacy backup spotting entries without recordType still match via Chinese note fallback`() {
+        val legacyExact = CycleEntry(
+            date = "2026-06-06",
+            flow = 1,
+            isPeriodStart = false,
+            notes = CycleLogLogic.NOTE_INTERMENSTRUAL_BLEEDING,
+            recordType = CycleEntry.RECORD_TYPE_PERIOD,
+        )
+        val legacySubstring = CycleEntry(
+            date = "2026-06-07",
+            flow = 1,
+            isPeriodStart = false,
+            notes = "少量经间出血，休息后好转",
+            recordType = CycleEntry.RECORD_TYPE_PERIOD,
+        )
+        val period = CycleEntry(date = "2026-06-09", flow = 4, isPeriodStart = true)
+
+        val entries = listOf(legacyExact, legacySubstring, period)
+        val periods = CycleLogLogic.groupIntoPeriods(entries)
+        val spotting = CycleLogLogic.spottingEntries(entries)
+
+        assertEquals(1, periods.size)
+        assertEquals(LocalDate.parse("2026-06-09"), periods.single().startDate)
+        assertEquals(listOf("2026-06-07", "2026-06-06"), spotting.map { it.date })
+    }
+
+    @Test
+    fun `spotting entry sets typed recordType ignores period start and keeps symptoms`() {
         val entry = CycleLogLogic.buildEntry(
             date = LocalDate.parse("2026-06-06"),
             recordType = CycleRecordType.SPOTTING,
@@ -42,8 +76,25 @@ class CycleLogLogicTest {
 
         assertEquals(1, entry.flow)
         assertFalse(entry.isPeriodStart)
+        assertEquals(CycleEntry.RECORD_TYPE_SPOTTING, entry.recordType)
         assertEquals(CycleLogLogic.NOTE_INTERMENSTRUAL_BLEEDING, entry.notes)
         assertEquals("偏头痛,腰酸", entry.symptomsCsv)
+    }
+
+    @Test
+    fun `period entry sets typed period recordType`() {
+        val entry = CycleLogLogic.buildEntry(
+            date = LocalDate.parse("2026-06-10"),
+            recordType = CycleRecordType.PERIOD,
+            flow = 3,
+            isStart = true,
+            symptoms = setOf("腹痛"),
+        )
+
+        assertEquals(CycleEntry.RECORD_TYPE_PERIOD, entry.recordType)
+        assertEquals(3, entry.flow)
+        assertTrue(entry.isPeriodStart)
+        assertFalse(CycleLogLogic.isIntermenstrualBleeding(entry))
     }
 
     @Test
@@ -83,8 +134,6 @@ class CycleLogLogicTest {
 
     @Test
     fun `symptom only entries with blank csv are excluded`() {
-        // After clearing symptoms from a symptom-only entry, it should not appear
-        // in any display list.
         val entry = CycleEntry(
             date = "2026-06-08",
             flow = 0,

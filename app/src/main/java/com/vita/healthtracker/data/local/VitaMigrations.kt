@@ -144,6 +144,33 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
     }
 }
 
+/** 经期记录增加显式 recordType 字段 (period / spotting), 迁移历史「经间出血」备注。 */
+val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        addColumnIfMissing(db, "cycle_entry", "recordType", "TEXT NOT NULL DEFAULT 'period'")
+        db.execSQL("UPDATE `cycle_entry` SET `recordType` = 'spotting' WHERE `notes` LIKE '%经间出血%'")
+    }
+}
+
+val ALL_VITA_MIGRATIONS: Array<Migration> = arrayOf(
+    MIGRATION_1_3,
+    MIGRATION_2_3,
+    MIGRATION_3_5,
+    MIGRATION_4_5,
+    MIGRATION_5_6,
+    MIGRATION_6_7,
+    MIGRATION_7_8,
+    MIGRATION_8_9,
+    MIGRATION_9_10,
+    MIGRATION_10_11,
+    MIGRATION_11_12,
+    MIGRATION_12_13,
+    MIGRATION_13_14,
+    MIGRATION_14_15,
+    MIGRATION_15_16,
+    MIGRATION_16_17,
+)
+
 private fun addDailyInsightColumns(db: SupportSQLiteDatabase) {
     addColumnIfMissing(db, "daily_health", "avgStress", "INTEGER")
     addColumnIfMissing(db, "daily_health", "maxStress", "INTEGER")

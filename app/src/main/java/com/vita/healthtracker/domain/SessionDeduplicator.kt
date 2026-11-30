@@ -77,7 +77,9 @@ object SessionDeduplicator {
     }
 
     private fun mergeSleepCluster(cluster: List<SleepSession>): SleepSession {
-        val preferred = cluster.maxBy { sleepInfoScore(it) }
+        val anyDeleted = cluster.any { it.isDeleted }
+        val preferredPool = if (anyDeleted) cluster.filter { it.isDeleted } else cluster
+        val preferred = preferredPool.maxBy { sleepInfoScore(it) }
         return preferred.copy(
             totalMinutes = cluster.maxOf { it.totalMinutes },
             deepMinutes = cluster.maxOf { it.deepMinutes },
@@ -85,13 +87,16 @@ object SessionDeduplicator {
             remMinutes = cluster.maxOf { it.remMinutes },
             awakeMinutes = cluster.maxOf { it.awakeMinutes },
             sleepScore = cluster.mapNotNull { it.sleepScore?.takeIf { score -> score > 0 } }.maxOrNull(),
+            isDeleted = anyDeleted,
             source = mergeSources(cluster.map { it.source }),
         )
     }
 
     private fun mergeExerciseCluster(cluster: List<ExerciseSession>): ExerciseSession {
-        val visible = cluster.filterNot { it.isDeleted }.takeIf { it.isNotEmpty() } ?: cluster
-        val preferred = visible.maxBy { exerciseInfoScore(it) }
+        // 只要跨源重复簇里任意一条已被用户删除 (isDeleted = true)，保留墓碑状态，避免其它数据源复活已删运动。
+        val anyDeleted = cluster.any { it.isDeleted }
+        val preferredPool = if (anyDeleted) cluster.filter { it.isDeleted } else cluster
+        val preferred = preferredPool.maxBy { exerciseInfoScore(it) }
         val byScore = cluster.sortedByDescending { exerciseInfoScore(it) }
 
         fun firstText(value: (ExerciseSession) -> String?): String? =
@@ -135,7 +140,7 @@ object SessionDeduplicator {
             customTitle = firstText { it.customTitle },
             customCategory = firstText { it.customCategory },
             note = firstText { it.note },
-            isDeleted = visible.all { it.isDeleted },
+            isDeleted = anyDeleted,
             source = mergeSources(cluster.map { it.source }),
         )
     }

@@ -1,7 +1,7 @@
 package com.vita.healthtracker.data.garmin
 
-import com.vita.healthtracker.data.local.entity.CycleEntry
 import com.vita.healthtracker.data.local.entity.BodyBatterySample
+import com.vita.healthtracker.data.local.entity.CycleEntry
 import com.vita.healthtracker.data.local.entity.DailyHealthSnapshot
 import com.vita.healthtracker.data.local.entity.ExerciseSession
 import com.vita.healthtracker.data.local.entity.GarminRawRecord
@@ -18,7 +18,7 @@ class GarminSyncManager(
     private val authClient: GarminAuthClient,
     private val dataFetcher: GarminDataFetcher,
     private val healthRepo: HealthRepository,
-    private val cycleRepo: CycleRepository
+    private val cycleRepo: CycleRepository,
 ) {
 
     suspend fun syncAll(
@@ -57,6 +57,7 @@ class GarminSyncManager(
         var noDataDays = 0
         var failedDays = 0
         var lastError: String? = null
+        var lastGarminPeriodDate: LocalDate? = null
         val updatedDates = mutableListOf<LocalDate>()
         val cleanedEmptyRows = healthRepo.deleteEmptyDailySnapshots(fromDate, toDate)
 
@@ -78,17 +79,17 @@ class GarminSyncManager(
                 var dayHasGarminSignal = false
                 if (daily != null) {
                     dayHasGarminSignal = true
-                    val hrv = runCatching { dataFetcher.fetchHrv(current) }.getOrNull()
+                    val hrv = runCatchingGarminNonFatal { dataFetcher.fetchHrv(current) }
                     val incoming = DailyHealthSnapshot(
                         date = current.toString(),
                         steps = daily.totalSteps.toLong(),
-                        activeCalories = daily.activeKilocalories.toDouble(),
+                        activeCalories = daily.activeKilocalories.toDouble().takeIf { it > 0.0 },
                         totalCalories = daily.totalKilocalories.toDouble().takeIf { it > 0.0 },
                         activeMinutes = daily.activeMinutes.takeIf { it > 0L },
-                        distanceMeters = daily.totalDistanceMeters,
+                        distanceMeters = daily.totalDistanceMeters.takeIf { it > 0.0 },
                         floorsClimbed = daily.floorsAscended.takeIf { it > 0.0 },
-                        avgHeartRate = daily.averageHeartRate,
-                        restingHeartRate = daily.restingHeartRate,
+                        avgHeartRate = daily.averageHeartRate?.takeIf { it > 0 },
+                        restingHeartRate = daily.restingHeartRate?.takeIf { it > 0 },
                         avgStress = daily.avgStress,
                         maxStress = daily.maxStress,
                         bodyBatteryHigh = daily.bodyBatteryHigh,
@@ -96,7 +97,7 @@ class GarminSyncManager(
                         avgSpo2 = daily.avgSpo2,
                         avgRespiration = daily.avgRespiration,
                         hrv = hrv,
-                        source = "garmin_api"
+                        source = "garmin_api",
                     )
                     val existing = healthRepo.forDate(current)
                     val merged = existing?.mergeGarmin(incoming) ?: incoming
@@ -107,7 +108,7 @@ class GarminSyncManager(
                     }
                 }
 
-                // ---- 睡眠 (分期 / 时长 / 评分), 之前佳明同步完全没存睡眠, 导致月视图睡眠只有一条 ----
+                // ---- 睡眠 (分期 / 时长 / 评分) ----
                 onProgress(
                     GarminSyncProgress(
                         currentDate = current,
@@ -120,7 +121,7 @@ class GarminSyncManager(
                         updatedDates = updatedDates.toList(),
                     )
                 )
-                val sleep = runCatching { dataFetcher.fetchSleep(current) }.getOrNull()
+                val sleep = runCatchingGarminNonFatal { dataFetcher.fetchSleep(current) }
                 if (sleep != null) {
                     dayHasGarminSignal = true
                     healthRepo.saveSleepSessions(
@@ -141,8 +142,7 @@ class GarminSyncManager(
                     )
                 }
 
-                // ---- 活动列表 / 运动明细。即使当日 daily 已存在, 也必须单独拉活动, 否则刚同步到
-                // Garmin App 的运动不会进入本地, 最终看起来像「无新增数据」。
+                // ---- 活动列表 / 运动明细 ----
                 onProgress(
                     GarminSyncProgress(
                         currentDate = current,
@@ -159,7 +159,7 @@ class GarminSyncManager(
                         updatedDates = updatedDates.toList(),
                     )
                 )
-                val activities = runCatching { dataFetcher.fetchActivities(current) }.getOrDefault(emptyList())
+                val activities = runCatchingGarminNonFatal { dataFetcher.fetchActivities(current) }.orEmpty()
                 if (activities.isNotEmpty()) {
                     dayHasGarminSignal = true
                     healthRepo.saveExerciseSessions(
@@ -203,7 +203,7 @@ class GarminSyncManager(
                     if (current !in updatedDates) updatedDates.add(current)
                 }
 
-                val bodyBattery = runCatching { dataFetcher.fetchBodyBattery(current) }.getOrDefault(emptyList())
+                val bodyBattery = runCatchingGarminNonFatal { dataFetcher.fetchBodyBattery(current) }.orEmpty()
                 if (bodyBattery.isNotEmpty()) {
                     dayHasGarminSignal = true
                     healthRepo.saveBodyBatterySamples(
@@ -232,16 +232,21 @@ class GarminSyncManager(
                         updatedDates = updatedDates.toList(),
                     )
                 )
-                val cycle = dataFetcher.fetchMenstrualData(current)
+                val cycle = runCatchingGarminNonFatal { dataFetcher.fetchMenstrualData(current) }
                 if (cycle != null && cycle.isPeriodDay) {
                     dayHasGarminSignal = true
+                    val previousDate = current.minusDays(1)
+                    val previousWasPeriod = lastGarminPeriodDate == previousDate || cycleRepo.hasPeriodOn(previousDate)
+                    val inferredStart = !previousWasPeriod
+                    lastGarminPeriodDate = current
                     cycleRepo.upsertExternalPreservingManual(
                         listOf(
                             CycleEntry(
                                 date = current.toString(),
                                 flow = cycle.flow.coerceAtLeast(1),
-                                isPeriodStart = false, // We'd need to determine this based on previous day, simplified here
+                                isPeriodStart = inferredStart,
                                 source = "garmin_api",
+                                recordType = CycleEntry.RECORD_TYPE_PERIOD,
                             )
                         )
                     )
@@ -249,8 +254,6 @@ class GarminSyncManager(
                 }
 
                 if (dayHasGarminSignal) {
-                    // 旧逻辑只要当天存在任意 raw 记录就整天跳过，后来新增的接口和活动明细永远无法补齐。
-                    // 现在按 categoryKey 精确跳过已有接口；首页手动同步还会显式强制刷新完整明细。
                     val refreshAllRaw = forceRefreshRaw || !current.isBefore(LocalDate.now().minusDays(2))
                     val archivedKeys = when {
                         refreshAllRaw -> emptySet()
@@ -275,11 +278,11 @@ class GarminSyncManager(
                         )
                     )
                     val rawPayloads = archivedKeys?.let { keys ->
-                        runCatching { dataFetcher.fetchDailyRawPayloads(current, keys) }.getOrDefault(emptyList()) +
+                        runCatchingGarminNonFatal { dataFetcher.fetchDailyRawPayloads(current, keys) }.orEmpty() +
                             activities.flatMap { activity ->
-                                runCatching {
+                                runCatchingGarminNonFatal {
                                     dataFetcher.fetchActivityRawPayloads(activity, keys)
-                                }.getOrDefault(emptyList())
+                                }.orEmpty()
                             }
                     }.orEmpty()
                     if (rawPayloads.isNotEmpty()) {
@@ -301,7 +304,7 @@ class GarminSyncManager(
                 } else {
                     noDataDays++
                 }
-                
+
                 processed++
                 onProgress(
                     GarminSyncProgress(
@@ -322,7 +325,7 @@ class GarminSyncManager(
                     )
                 )
             } catch (e: CancellationException) {
-                // 用户点了「停止同步」: 不当作失败, 直接把已完成的结果返回, 并向上传播取消。
+                // 用户点了「停止同步」: 不当作失败, 直接向上传播取消。
                 throw e
             } catch (e: Exception) {
                 lastError = e.message ?: e::class.java.simpleName
@@ -349,10 +352,9 @@ class GarminSyncManager(
                 )
                 val code = (e as? GarminApiException)?.code
                 if (code == 401 || code == 403) {
-                    // 不再因单次 401/403 就清掉整个会话 (修「登录一段时间后自动退出」):
-                    // 只要 refresh token 还能续期, 就保留登录态, 让下次同步用 refresh token
-                    // 自动换新 access token; 仅当 refresh token 也失效时才真正登出并提示重登。
-                    val canKeep = runCatching { authClient.canRefreshSession() }.getOrDefault(false)
+                    val canKeep = runCatching { authClient.canRefreshSession() }
+                        .onFailure { if (it is CancellationException) throw it }
+                        .getOrDefault(false)
                     if (!canKeep) authClient.logout()
                     return@withContext GarminSyncResult(
                         processedDays = processed,
@@ -428,24 +430,7 @@ class GarminSyncManager(
             source.contains("garmin_api") -> source
             else -> "$source+garmin_api"
         }
-        val changed = mergedSteps != steps ||
-            mergedDistance != distanceMeters ||
-            mergedActiveCalories != activeCalories ||
-            mergedTotalCalories != totalCalories ||
-            mergedActiveMinutes != activeMinutes ||
-            mergedFloors != floorsClimbed ||
-            mergedAvgHr != avgHeartRate ||
-            mergedRestingHr != restingHeartRate ||
-            mergedAvgStress != avgStress ||
-            mergedMaxStress != maxStress ||
-            mergedBatteryHigh != bodyBatteryHigh ||
-            mergedBatteryLow != bodyBatteryLow ||
-            mergedSpo2 != avgSpo2 ||
-            mergedRespiration != avgRespiration ||
-            mergedHrv != hrv ||
-            mergedSource != source
-
-        return copy(
+        val candidate = copy(
             steps = mergedSteps,
             distanceMeters = mergedDistance,
             activeCalories = mergedActiveCalories,
@@ -461,9 +446,13 @@ class GarminSyncManager(
             avgSpo2 = mergedSpo2,
             avgRespiration = mergedRespiration,
             hrv = mergedHrv,
-            updatedAtEpochMs = if (changed) System.currentTimeMillis() else updatedAtEpochMs,
             source = mergedSource,
         )
+        return if (candidate != this) {
+            candidate.copy(updatedAtEpochMs = System.currentTimeMillis())
+        } else {
+            this
+        }
     }
 }
 

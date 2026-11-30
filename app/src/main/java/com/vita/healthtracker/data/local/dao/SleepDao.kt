@@ -29,7 +29,7 @@ interface SleepDao {
     @Query("SELECT * FROM sleep_session WHERE isEdited = 1 OR isDeleted = 1")
     suspend fun protectedSessions(): List<SleepSession>
 
-    @Query("SELECT * FROM sleep_session ORDER BY startEpochMs DESC LIMIT 1")
+    @Query("SELECT * FROM sleep_session WHERE isDeleted = 0 ORDER BY startEpochMs DESC LIMIT 1")
     fun latestFlow(): Flow<SleepSession?>
 
     @Query("SELECT * FROM sleep_session ORDER BY startEpochMs")

@@ -50,6 +50,7 @@ object CycleLogLogic {
                 flow = flow.coerceIn(1, 4),
                 isPeriodStart = isStart,
                 symptomsCsv = symptomsCsv,
+                recordType = CycleEntry.RECORD_TYPE_PERIOD,
             )
 
             CycleRecordType.SPOTTING -> CycleEntry(
@@ -58,6 +59,7 @@ object CycleLogLogic {
                 isPeriodStart = false,
                 notes = NOTE_INTERMENSTRUAL_BLEEDING,
                 symptomsCsv = symptomsCsv,
+                recordType = CycleEntry.RECORD_TYPE_SPOTTING,
             )
 
             CycleRecordType.SYMPTOMS -> CycleEntry(
@@ -65,6 +67,7 @@ object CycleLogLogic {
                 flow = 0,
                 isPeriodStart = false,
                 symptomsCsv = symptomsCsv,
+                recordType = CycleEntry.RECORD_TYPE_PERIOD,
             )
         }
     }
@@ -73,7 +76,7 @@ object CycleLogLogic {
         if (entries.isEmpty()) return emptyList()
         val sorted = entries
             .asSequence()
-            .filter { e -> e.flow > 0 && !hasIntermenstrualBleedingNote(e) }
+            .filter { e -> e.flow > 0 && !isIntermenstrualBleeding(e) }
             .mapNotNull { e -> runCatching { LocalDate.parse(e.date) to e }.getOrNull() }
             .sortedBy { it.first }
             .toList()
@@ -101,7 +104,7 @@ object CycleLogLogic {
     }
 
     fun spottingEntries(entries: List<CycleEntry>): List<CycleEntry> =
-        entries.filter { it.flow > 0 && hasIntermenstrualBleedingNote(it) }
+        entries.filter { it.flow > 0 && isIntermenstrualBleeding(it) }
             .sortedByDescending { it.date }
 
     fun symptomOnlyEntries(entries: List<CycleEntry>): List<CycleEntry> =
@@ -133,10 +136,9 @@ object CycleLogLogic {
             .joinToString(",")
             .ifBlank { null }
 
-    fun isIntermenstrualBleeding(entry: CycleEntry): Boolean = hasIntermenstrualBleedingNote(entry)
-
-    private fun hasIntermenstrualBleedingNote(entry: CycleEntry): Boolean =
-        entry.notes == NOTE_INTERMENSTRUAL_BLEEDING
+    fun isIntermenstrualBleeding(entry: CycleEntry): Boolean =
+        entry.recordType == CycleEntry.RECORD_TYPE_SPOTTING ||
+            entry.notes?.contains(NOTE_INTERMENSTRUAL_BLEEDING) == true
 
     private fun buildPeriod(startDate: LocalDate, entries: List<CycleEntry>): CyclePeriod {
         val endDate = runCatching { LocalDate.parse(entries.last().date) }.getOrDefault(startDate)

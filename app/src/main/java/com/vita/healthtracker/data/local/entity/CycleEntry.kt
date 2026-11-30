@@ -1,5 +1,6 @@
 package com.vita.healthtracker.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
@@ -14,4 +15,11 @@ data class CycleEntry(
     val notes: String? = null,
     val symptomsCsv: String? = null,        // "cramp,headache,..."
     val source: String = "manual",          // manual / health_connect
-)
+    @ColumnInfo(defaultValue = "'period'")
+    val recordType: String = RECORD_TYPE_PERIOD,
+) {
+    companion object {
+        const val RECORD_TYPE_PERIOD = "period"
+        const val RECORD_TYPE_SPOTTING = "spotting"
+    }
+}

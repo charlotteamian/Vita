@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.aggregate.AggregateMetric
 import androidx.health.connect.client.aggregate.AggregationResult
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
@@ -14,11 +15,13 @@ import androidx.health.connect.client.records.FloorsClimbedRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.MenstruationFlowRecord
 import androidx.health.connect.client.records.MenstruationPeriodRecord
+import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.WeightRecord
+import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -28,6 +31,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Period
 import java.time.ZoneId
+import kotlin.reflect.KClass
+import kotlinx.coroutines.CancellationException
 
 /** 包一层 Health Connect SDK,方便在 ViewModel/Repository 里调用. */
 class HealthConnectManager(private val context: Context) {
@@ -59,10 +64,16 @@ class HealthConnectManager(private val context: Context) {
 
     fun permissionContract() = PermissionController.createRequestPermissionResultContract()
 
-    suspend fun hasAllReadPermissions(): Boolean {
+    fun requiredReadPermissions(includeMenstruation: Boolean = true): Set<String> =
+        Companion.requiredReadPermissions(includeMenstruation)
+
+    fun allPermissions(includeMenstruation: Boolean = true): Set<String> =
+        Companion.allPermissions(includeMenstruation)
+
+    suspend fun hasAllReadPermissions(includeMenstruation: Boolean = true): Boolean {
         if (availability != Availability.Installed) return false
         val granted = client.permissionController.getGrantedPermissions()
-        return granted.containsAll(READ_PERMISSIONS)
+        return granted.containsAll(requiredReadPermissions(includeMenstruation))
     }
 
     /**
@@ -70,10 +81,10 @@ class HealthConnectManager(private val context: Context) {
      * 同步时用它做闸门: 只要授权了任意一类(比如只给了睡眠), 就放行同步,
      * 每个数据类型各自读取(无权限的会被 runCatching 吞掉返回空), 不再因为漏授一项就整体不同步。
      */
-    suspend fun hasAnyReadPermission(): Boolean {
+    suspend fun hasAnyReadPermission(includeMenstruation: Boolean = true): Boolean {
         if (availability != Availability.Installed) return false
         val granted = client.permissionController.getGrantedPermissions()
-        return granted.any { it in READ_PERMISSIONS }
+        return granted.any { it in requiredReadPermissions(includeMenstruation) }
     }
 
     suspend fun grantedPermissions(): Set<String> =
@@ -81,42 +92,47 @@ class HealthConnectManager(private val context: Context) {
 
     // ---------- 聚合读取 ----------
 
-    /** 拉取某一天的聚合 (steps/distance/calories/floors). 返回 null 表示无权限或无数据. */
+    /** 拉取某一天的聚合 (steps/distance/calories/floors). 仅请求已授权指标, 避免部分授权抛 SecurityException. */
     suspend fun aggregateForDate(date: LocalDate, zone: ZoneId = ZoneId.systemDefault()): AggregationResult? {
         if (availability != Availability.Installed) return null
+        val granted = runCatching { grantedPermissions() }
+            .getOrElse { e ->
+                if (e is CancellationException) throw e
+                emptySet()
+            }
+        val metrics = allowedAggregateMetrics(granted)
+        if (metrics.isEmpty()) return null
         val start = date.atStartOfDay(zone).toInstant()
         val end = date.plusDays(1).atStartOfDay(zone).toInstant()
         return runCatching {
             client.aggregate(
                 AggregateRequest(
-                    metrics = setOf(
-                        StepsRecord.COUNT_TOTAL,
-                        DistanceRecord.DISTANCE_TOTAL,
-                        ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL,
-                        TotalCaloriesBurnedRecord.ENERGY_TOTAL,
-                        FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL,
-                    ),
+                    metrics = metrics,
                     timeRangeFilter = TimeRangeFilter.between(start, end),
                 )
             )
-        }.getOrNull()
+        }.getOrElse { e ->
+            if (e is CancellationException) throw e
+            null
+        }
     }
 
-    /** 按天聚合一段范围,返回 (date -> aggregation). */
+    /** 按天聚合一段范围,返回 (date -> aggregation). 仅请求与已授权权限交集的指标, 防止部分授权导致整段失败. */
     suspend fun aggregateByDay(from: LocalDate, to: LocalDate, zone: ZoneId = ZoneId.systemDefault()): List<DailyAggregate> {
         if (availability != Availability.Installed) return emptyList()
+        val granted = runCatching { grantedPermissions() }
+            .getOrElse { e ->
+                if (e is CancellationException) throw e
+                emptySet()
+            }
+        val metrics = allowedAggregateMetrics(granted)
+        if (metrics.isEmpty()) return emptyList()
         val start = from.atStartOfDay(zone).toInstant()
         val end = to.plusDays(1).atStartOfDay(zone).toInstant()
         return runCatching {
             client.aggregateGroupByPeriod(
                 AggregateGroupByPeriodRequest(
-                    metrics = setOf(
-                        StepsRecord.COUNT_TOTAL,
-                        DistanceRecord.DISTANCE_TOTAL,
-                        ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL,
-                        TotalCaloriesBurnedRecord.ENERGY_TOTAL,
-                        FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL,
-                    ),
+                    metrics = metrics,
                     timeRangeFilter = TimeRangeFilter.between(
                         LocalDateTime.ofInstant(start, zone),
                         LocalDateTime.ofInstant(end, zone),
@@ -133,104 +149,84 @@ class HealthConnectManager(private val context: Context) {
                     floorsClimbed = bucket.result[FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL] ?: 0.0,
                 )
             }
-        }.getOrDefault(emptyList())
+        }.getOrElse { e ->
+            if (e is CancellationException) throw e
+            emptyList()
+        }
     }
 
-    // ---------- 原始记录读取 ----------
+    // ---------- 原始记录读取 (完整分页) ----------
 
-    suspend fun readSleepSessions(from: Instant, to: Instant): List<SleepSessionRecord> {
-        if (availability != Availability.Installed) return emptyList()
-        return runCatching {
-            client.readRecords(
-                ReadRecordsRequest(
-                    SleepSessionRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(from, to),
-                )
-            ).records
-        }.getOrDefault(emptyList())
-    }
+    suspend fun readSleepSessions(from: Instant, to: Instant): List<SleepSessionRecord> =
+        readAllRecords(SleepSessionRecord::class, from, to)
 
-    suspend fun readHeartRate(from: Instant, to: Instant): List<HeartRateRecord> {
-        if (availability != Availability.Installed) return emptyList()
-        return runCatching {
-            client.readRecords(
-                ReadRecordsRequest(
-                    HeartRateRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(from, to),
-                )
-            ).records
-        }.getOrDefault(emptyList())
-    }
+    suspend fun readHeartRate(from: Instant, to: Instant): List<HeartRateRecord> =
+        readAllRecords(HeartRateRecord::class, from, to)
 
-    suspend fun readRestingHeartRate(from: Instant, to: Instant): List<RestingHeartRateRecord> {
-        if (availability != Availability.Installed) return emptyList()
-        return runCatching {
-            client.readRecords(
-                ReadRecordsRequest(
-                    RestingHeartRateRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(from, to),
-                )
-            ).records
-        }.getOrDefault(emptyList())
-    }
+    suspend fun readRestingHeartRate(from: Instant, to: Instant): List<RestingHeartRateRecord> =
+        readAllRecords(RestingHeartRateRecord::class, from, to)
 
-    suspend fun readExerciseSessions(from: Instant, to: Instant): List<ExerciseSessionRecord> {
-        if (availability != Availability.Installed) return emptyList()
-        return runCatching {
-            client.readRecords(
-                ReadRecordsRequest(
-                    ExerciseSessionRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(from, to),
-                )
-            ).records
-        }.getOrDefault(emptyList())
-    }
+    suspend fun readExerciseSessions(from: Instant, to: Instant): List<ExerciseSessionRecord> =
+        readAllRecords(ExerciseSessionRecord::class, from, to)
 
-    suspend fun readWeight(from: Instant, to: Instant): List<WeightRecord> {
-        if (availability != Availability.Installed) return emptyList()
-        return runCatching {
-            client.readRecords(
-                ReadRecordsRequest(
-                    WeightRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(from, to),
-                )
-            ).records
-        }.getOrDefault(emptyList())
-    }
+    suspend fun readWeight(from: Instant, to: Instant): List<WeightRecord> =
+        readAllRecords(WeightRecord::class, from, to)
 
-    suspend fun readMenstruationPeriods(from: Instant, to: Instant): List<MenstruationPeriodRecord> {
-        if (availability != Availability.Installed) return emptyList()
-        return runCatching {
-            client.readRecords(
-                ReadRecordsRequest(
-                    MenstruationPeriodRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(from, to),
-                )
-            ).records
-        }.getOrDefault(emptyList())
-    }
+    suspend fun readMenstruationPeriods(from: Instant, to: Instant): List<MenstruationPeriodRecord> =
+        readAllRecords(MenstruationPeriodRecord::class, from, to)
 
-    suspend fun readMenstruationFlow(from: Instant, to: Instant): List<MenstruationFlowRecord> {
-        if (availability != Availability.Installed) return emptyList()
-        return runCatching {
-            client.readRecords(
-                ReadRecordsRequest(
-                    MenstruationFlowRecord::class,
-                    timeRangeFilter = TimeRangeFilter.between(from, to),
-                )
-            ).records
-        }.getOrDefault(emptyList())
-    }
+    suspend fun readMenstruationFlow(from: Instant, to: Instant): List<MenstruationFlowRecord> =
+        readAllRecords(MenstruationFlowRecord::class, from, to)
 
     suspend fun writeMenstruationFlow(records: List<MenstruationFlowRecord>) {
-        if (availability != Availability.Installed) return
+        if (availability != Availability.Installed || records.isEmpty()) return
         runCatching { client.insertRecords(records) }
+            .onFailure { e -> if (e is CancellationException) throw e }
+    }
+
+    suspend fun deleteMenstruationByClientRecordId(clientRecordId: String) {
+        if (availability != Availability.Installed || clientRecordId.isBlank()) return
+        runCatching {
+            client.deleteRecords(
+                recordType = MenstruationFlowRecord::class,
+                recordIdsList = emptyList(),
+                clientRecordIdsList = listOf(clientRecordId),
+            )
+        }.onFailure { e -> if (e is CancellationException) throw e }
+    }
+
+    private suspend fun <T : Record> readAllRecords(
+        recordType: KClass<T>,
+        from: Instant,
+        to: Instant,
+    ): List<T> {
+        if (availability != Availability.Installed) return emptyList()
+        return runCatching {
+            val allRecords = mutableListOf<T>()
+            val seenTokens = mutableSetOf<String>()
+            var pageToken: String? = null
+            do {
+                val response = client.readRecords(
+                    ReadRecordsRequest(
+                        recordType = recordType,
+                        timeRangeFilter = TimeRangeFilter.between(from, to),
+                        pageToken = pageToken,
+                    )
+                )
+                allRecords.addAll(response.records)
+                pageToken = response.pageToken
+            } while (pageToken != null && seenTokens.add(pageToken))
+            allRecords
+        }.getOrElse { e ->
+            if (e is CancellationException) throw e
+            emptyList()
+        }
     }
 
     companion object {
         const val PROVIDER_PACKAGE = "com.google.android.apps.healthdata"
 
-        val READ_PERMISSIONS: Set<String> = setOf(
+        val CORE_READ_PERMISSIONS: Set<String> = setOf(
             HealthPermission.getReadPermission(StepsRecord::class),
             HealthPermission.getReadPermission(HeartRateRecord::class),
             HealthPermission.getReadPermission(RestingHeartRateRecord::class),
@@ -241,15 +237,53 @@ class HealthConnectManager(private val context: Context) {
             HealthPermission.getReadPermission(ExerciseSessionRecord::class),
             HealthPermission.getReadPermission(FloorsClimbedRecord::class),
             HealthPermission.getReadPermission(WeightRecord::class),
+        )
+
+        val MENSTRUATION_READ_PERMISSIONS: Set<String> = setOf(
             HealthPermission.getReadPermission(MenstruationFlowRecord::class),
             HealthPermission.getReadPermission(MenstruationPeriodRecord::class),
         )
+
+        val READ_PERMISSIONS: Set<String> = CORE_READ_PERMISSIONS + MENSTRUATION_READ_PERMISSIONS
 
         val WRITE_PERMISSIONS: Set<String> = setOf(
             HealthPermission.getWritePermission(MenstruationFlowRecord::class),
         )
 
         val ALL_PERMISSIONS: Set<String> = READ_PERMISSIONS + WRITE_PERMISSIONS
+
+        fun requiredReadPermissions(includeMenstruation: Boolean = true): Set<String> =
+            if (includeMenstruation) READ_PERMISSIONS else CORE_READ_PERMISSIONS
+
+        fun allPermissions(includeMenstruation: Boolean = true): Set<String> =
+            if (includeMenstruation) ALL_PERMISSIONS else CORE_READ_PERMISSIONS
+
+        fun manualEntryMetadata(
+            clientRecordId: String,
+            clientRecordVersion: Long = System.currentTimeMillis(),
+        ): Metadata = Metadata(
+            clientRecordId = clientRecordId,
+            clientRecordVersion = clientRecordVersion,
+            recordingMethod = Metadata.RECORDING_METHOD_MANUAL_ENTRY,
+        )
+
+        internal fun allowedAggregateMetrics(granted: Set<String>): Set<AggregateMetric<*>> = buildSet {
+            if (HealthPermission.getReadPermission(StepsRecord::class) in granted) {
+                add(StepsRecord.COUNT_TOTAL)
+            }
+            if (HealthPermission.getReadPermission(DistanceRecord::class) in granted) {
+                add(DistanceRecord.DISTANCE_TOTAL)
+            }
+            if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in granted) {
+                add(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)
+            }
+            if (HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in granted) {
+                add(TotalCaloriesBurnedRecord.ENERGY_TOTAL)
+            }
+            if (HealthPermission.getReadPermission(FloorsClimbedRecord::class) in granted) {
+                add(FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL)
+            }
+        }
     }
 }
 

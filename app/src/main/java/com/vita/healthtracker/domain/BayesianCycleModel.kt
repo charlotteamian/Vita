@@ -9,8 +9,7 @@ import kotlin.math.sqrt
 /**
  * 贝叶斯生理期预测引擎
  *
- * 参考 Natural Cycles（FDA 批准的避孕级算法），
- * 使用 Normal-Normal 共轭先验模型对周期长度进行贝叶斯推断。
+ * 使用 Normal-Normal 共轭先验模型对历史周期长度进行贝叶斯推断（仅作个人记录参考，不作为医疗或避孕依据）。
  *
  * 数学模型:
  *   先验: μ ~ N(μ₀, τ₀²)
@@ -300,6 +299,6 @@ enum class DayStatus(val labelCn: String, val emoji: String) {
     PREDICTED_PERIOD("预测经期", "🟠"),
     OVULATION("排卵日", "🟡"),
     FERTILE("受孕期", "🟢"),
-    SAFE("安全期", "🔵"),
+    SAFE("低受孕概率期", "🔵"),
     UNKNOWN("未知", "⚪"),
 }

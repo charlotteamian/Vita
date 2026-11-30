@@ -1,63 +1,75 @@
 package com.vita.healthtracker.domain
 
+import androidx.health.connect.client.records.ExerciseSessionRecord
+
 /**
  * ExerciseSessionRecord.EXERCISE_TYPE_* 到中文名的映射。
- * 值来自 androidx.health.connect.client.records.ExerciseSessionRecord。
+ * 全部使用 androidx.health.connect.client.records.ExerciseSessionRecord 官方常量，避免硬编码编号漂移。
  */
 object ExerciseTypeNames {
 
-    private val names = mapOf(
-        0 to "其他运动",
-        2 to "羽毛球",
-        4 to "棒球",
-        5 to "篮球",
-        8 to "骑行",
-        10 to "板球",
-        11 to "跳舞",
-        13 to "椭圆机",
-        14 to "击剑",
-        15 to "美式足球",
-        16 to "高尔夫",
-        17 to "引导呼吸",
-        18 to "体操",
-        19 to "手球",
-        20 to "徒步",
-        21 to "冰球",
-        22 to "溜冰",
-        25 to "武术",
-        27 to "冥想",
-        28 to "综合格斗",
-        29 to "帆板",
-        31 to "普拉提",
-        32 to "球拍运动",
-        33 to "攀岩",
-        34 to "划船",
-        35 to "划船机",
-        36 to "橄榄球",
-        37 to "跑步",
-        38 to "跑步 (跑步机)",
-        39 to "帆船",
-        40 to "滑板",
-        41 to "滑雪",
-        42 to "雪板",
-        43 to "壁球",
-        44 to "楼梯机",
-        45 to "冲浪",
-        46 to "游泳 (开放水域)",
-        47 to "游泳 (泳池)",
-        48 to "乒乓球",
-        49 to "网球",
-        51 to "排球",
-        52 to "步行",
-        53 to "水球",
-        54 to "举重",
-        55 to "轮椅",
-        56 to "瑜伽",
-        57 to "高强度间歇",
-        58 to "登山",       // EXERCISE_TYPE_HIKING 和 EXERCISE_TYPE_MOUNTAINEERING 可能重叠
-        74 to "跳绳",
-        75 to "力量训练",
-        76 to "拉伸",
+    private val names: Map<Int, String> = mapOf(
+        ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT to "其他运动",
+        ExerciseSessionRecord.EXERCISE_TYPE_BADMINTON to "羽毛球",
+        ExerciseSessionRecord.EXERCISE_TYPE_BASEBALL to "棒球",
+        ExerciseSessionRecord.EXERCISE_TYPE_BASKETBALL to "篮球",
+        ExerciseSessionRecord.EXERCISE_TYPE_BIKING to "骑行",
+        ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY to "动感单车",
+        ExerciseSessionRecord.EXERCISE_TYPE_BOOT_CAMP to "训练营",
+        ExerciseSessionRecord.EXERCISE_TYPE_BOXING to "拳击",
+        ExerciseSessionRecord.EXERCISE_TYPE_CALISTHENICS to "徒手健身",
+        ExerciseSessionRecord.EXERCISE_TYPE_CRICKET to "板球",
+        ExerciseSessionRecord.EXERCISE_TYPE_DANCING to "跳舞",
+        ExerciseSessionRecord.EXERCISE_TYPE_ELLIPTICAL to "椭圆机",
+        ExerciseSessionRecord.EXERCISE_TYPE_EXERCISE_CLASS to "团课训练",
+        ExerciseSessionRecord.EXERCISE_TYPE_FENCING to "击剑",
+        ExerciseSessionRecord.EXERCISE_TYPE_FOOTBALL_AMERICAN to "美式足球",
+        ExerciseSessionRecord.EXERCISE_TYPE_FOOTBALL_AUSTRALIAN to "澳式足球",
+        ExerciseSessionRecord.EXERCISE_TYPE_FRISBEE_DISC to "飞盘",
+        ExerciseSessionRecord.EXERCISE_TYPE_GOLF to "高尔夫",
+        ExerciseSessionRecord.EXERCISE_TYPE_GUIDED_BREATHING to "引导呼吸",
+        ExerciseSessionRecord.EXERCISE_TYPE_GYMNASTICS to "体操",
+        ExerciseSessionRecord.EXERCISE_TYPE_HANDBALL to "手球",
+        ExerciseSessionRecord.EXERCISE_TYPE_HIGH_INTENSITY_INTERVAL_TRAINING to "高强度间歇",
+        ExerciseSessionRecord.EXERCISE_TYPE_HIKING to "徒步",
+        ExerciseSessionRecord.EXERCISE_TYPE_ICE_HOCKEY to "冰球",
+        ExerciseSessionRecord.EXERCISE_TYPE_ICE_SKATING to "滑冰",
+        ExerciseSessionRecord.EXERCISE_TYPE_MARTIAL_ARTS to "武术",
+        ExerciseSessionRecord.EXERCISE_TYPE_PADDLING to "划桨",
+        ExerciseSessionRecord.EXERCISE_TYPE_PARAGLIDING to "滑翔伞",
+        ExerciseSessionRecord.EXERCISE_TYPE_PILATES to "普拉提",
+        ExerciseSessionRecord.EXERCISE_TYPE_RACQUETBALL to "壁球",
+        ExerciseSessionRecord.EXERCISE_TYPE_ROCK_CLIMBING to "攀岩",
+        ExerciseSessionRecord.EXERCISE_TYPE_ROLLER_HOCKEY to "轮滑曲棍球",
+        ExerciseSessionRecord.EXERCISE_TYPE_ROWING to "划船",
+        ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE to "划船机",
+        ExerciseSessionRecord.EXERCISE_TYPE_RUGBY to "橄榄球",
+        ExerciseSessionRecord.EXERCISE_TYPE_RUNNING to "跑步",
+        ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL to "跑步机",
+        ExerciseSessionRecord.EXERCISE_TYPE_SAILING to "帆船",
+        ExerciseSessionRecord.EXERCISE_TYPE_SCUBA_DIVING to "水肺潜水",
+        ExerciseSessionRecord.EXERCISE_TYPE_SKATING to "滑冰/轮滑",
+        ExerciseSessionRecord.EXERCISE_TYPE_SKIING to "滑雪",
+        ExerciseSessionRecord.EXERCISE_TYPE_SNOWBOARDING to "单板滑雪",
+        ExerciseSessionRecord.EXERCISE_TYPE_SNOWSHOEING to "雪鞋徒步",
+        ExerciseSessionRecord.EXERCISE_TYPE_SOCCER to "足球",
+        ExerciseSessionRecord.EXERCISE_TYPE_SOFTBALL to "垒球",
+        ExerciseSessionRecord.EXERCISE_TYPE_SQUASH to "壁球",
+        ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING to "爬楼梯",
+        ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING_MACHINE to "楼梯机",
+        ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING to "力量训练",
+        ExerciseSessionRecord.EXERCISE_TYPE_STRETCHING to "拉伸",
+        ExerciseSessionRecord.EXERCISE_TYPE_SURFING to "冲浪",
+        ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER to "开放水域游泳",
+        ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL to "泳池游泳",
+        ExerciseSessionRecord.EXERCISE_TYPE_TABLE_TENNIS to "乒乓球",
+        ExerciseSessionRecord.EXERCISE_TYPE_TENNIS to "网球",
+        ExerciseSessionRecord.EXERCISE_TYPE_VOLLEYBALL to "排球",
+        ExerciseSessionRecord.EXERCISE_TYPE_WALKING to "步行",
+        ExerciseSessionRecord.EXERCISE_TYPE_WATER_POLO to "水球",
+        ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING to "举重",
+        ExerciseSessionRecord.EXERCISE_TYPE_WHEELCHAIR to "轮椅运动",
+        ExerciseSessionRecord.EXERCISE_TYPE_YOGA to "瑜伽",
     )
 
     private val garminNames = mapOf(
@@ -96,7 +108,7 @@ object ExerciseTypeNames {
     fun nameOf(type: Int): String = names[type] ?: "运动"
 
     fun nameOf(typeString: String): String {
-        runCatching { typeString.toInt() }.getOrNull()?.let { return nameOf(it) }
+        typeString.trim().toIntOrNull()?.let { return nameOf(it) }
         val key = typeString.trim().lowercase()
         garminNames[key]?.let { return it }
         return key

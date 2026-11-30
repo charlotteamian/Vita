@@ -133,7 +133,7 @@ object AnomalyEventEngine {
             unit = "次/分",
             oneDecimal = true,
         )
-        val lowSpo2 = recentRows.mapNotNull { it.second.avgSpo2 }.filter { it < 95 }
+        val lowSpo2 = recentRows.mapNotNull { it.second.avgSpo2 }.filter { it in 1..94 }
         if (respiration == null && lowSpo2.size < 2) return null
         val evidence = buildList {
             respiration?.let(::add)

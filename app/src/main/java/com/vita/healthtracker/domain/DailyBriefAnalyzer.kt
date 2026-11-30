@@ -5,6 +5,7 @@ import com.vita.healthtracker.data.local.entity.SleepSession
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlin.math.roundToInt
 
 /**
@@ -31,10 +32,10 @@ object DailyBriefAnalyzer {
         }
         val sleepByDate = historySleep
             .asSequence()
-            .filter { it.totalMinutes > 0 }
+            .filter { !it.isDeleted && it.totalMinutes > 0 }
             .mapNotNull { sleep -> sleepDisplayDate(sleep, zone)?.let { it to sleep } }
             .groupBy({ it.first }, { it.second })
-            .mapValues { (_, sleeps) -> sleeps.maxByOrNull { it.endEpochMs } }
+            .mapValues { (_, sleeps) -> sleeps.maxByOrNull { it.totalMinutes } }
 
         val trajectory = (6L downTo 0L).map { offset ->
             val pointDate = date.minusDays(offset)
@@ -60,13 +61,22 @@ object DailyBriefAnalyzer {
             ReadinessPoint(pointDate, pointScore)
         }
 
-        val yesterday = trajectory.dropLast(1).lastOrNull { it.score != null }?.score
-        val changeText = yesterday?.let { previous ->
+        val previousPoint = trajectory.dropLast(1).lastOrNull { it.score != null }
+        val changeText = previousPoint?.score?.let { previous ->
+            val daysAgo = ChronoUnit.DAYS.between(previousPoint.date, date)
             val diff = score.overall - previous
-            when {
-                diff > 0 -> "较昨日 +$diff"
-                diff < 0 -> "较昨日 $diff"
-                else -> "与昨日持平"
+            if (daysAgo <= 1L) {
+                when {
+                    diff > 0 -> "较昨日 +$diff"
+                    diff < 0 -> "较昨日 $diff"
+                    else -> "与昨日持平"
+                }
+            } else {
+                when {
+                    diff > 0 -> "较${daysAgo}天前 +$diff"
+                    diff < 0 -> "较${daysAgo}天前 $diff"
+                    else -> "与${daysAgo}天前持平"
+                }
             }
         }
 
@@ -213,9 +223,12 @@ object DailyBriefAnalyzer {
             return PersonalDiscovery("近 30 天趋势", "${metric.label}${metric.deltaText}。${metric.note}")
         }
 
-        val sleeps = historySleep.mapNotNull { sleep ->
-            sleepDisplayDate(sleep, zone)?.let { it to sleep.totalMinutes }
-        }.toMap()
+        val sleeps = historySleep
+            .asSequence()
+            .filter { !it.isDeleted && it.totalMinutes > 0 }
+            .mapNotNull { sleep -> sleepDisplayDate(sleep, zone)?.let { it to sleep.totalMinutes } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, minutes) -> minutes.max() }
         val sleepStreak = generateSequence(date) { it.minusDays(1) }
             .takeWhile { (sleeps[it] ?: 0) >= 7 * 60 }
             .count()

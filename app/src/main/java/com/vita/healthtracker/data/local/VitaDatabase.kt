@@ -44,7 +44,7 @@ import com.vita.healthtracker.data.local.entity.WeatherEntry
         WeatherEntry::class,
         SyncMarker::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = true,
 )
 abstract class VitaDatabase : RoomDatabase() {

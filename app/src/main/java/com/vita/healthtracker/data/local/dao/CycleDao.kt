@@ -25,6 +25,9 @@ interface CycleDao {
     @Query("SELECT * FROM cycle_entry WHERE date BETWEEN :from AND :to ORDER BY date")
     fun rangeFlow(from: String, to: String): Flow<List<CycleEntry>>
 
+    @Query("SELECT * FROM cycle_entry WHERE date = :date LIMIT 1")
+    suspend fun forDate(date: String): CycleEntry?
+
     @Query("SELECT * FROM cycle_entry ORDER BY date")
     suspend fun all(): List<CycleEntry>
 }
