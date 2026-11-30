@@ -1,27 +1,39 @@
 package com.vita.healthtracker.data.ai
 
 import com.vita.healthtracker.data.prefs.SettingsPreferences
+import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
-import kotlinx.serialization.json.addJsonObject
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 
-/** API 协议方言: 市面绝大多数服务商兼容 OpenAI Chat Completions, Claude 官方 API 用 Anthropic Messages。 */
+/** API protocol dialect: most providers support OpenAI Chat Completions; Anthropic uses Messages API. */
 enum class AiApiDialect { OPENAI, ANTHROPIC }
 
-/** 服务商预设: 选中后自动填 base URL / 协议 / 默认模型, 三者都允许手动覆盖。 */
+/** Provider preset with default HTTPS base URL, dialect, and model (all user-overridable). */
 data class AiApiPreset(
     val id: String,
     val label: String,
@@ -47,8 +59,8 @@ object AiApiPresets {
 }
 
 /**
- * API 直连: 手机直接调大模型 API 分析, 不依赖家里的 Mac (出门 / Mac 关机 / 局域网不通时也能用)。
- * 提示词由 app 端 [AiAnalysisPrompt] 拼, 与 Mac 端保持一致; 费用走用户自己的 API Key。
+ * Direct HTTPS LLM API provider using user-supplied per-preset encrypted API keys.
+ * Enforces HTTPS-only endpoints and supports immediate coroutine cancellation of in-flight network calls.
  */
 class DirectApiInsightProvider(
     private val prefs: SettingsPreferences,
@@ -61,7 +73,6 @@ class DirectApiInsightProvider(
     }
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
-        // 一年数据的深度分析可能要几分钟, 读超时放宽
         .readTimeout(10, TimeUnit.MINUTES)
         .writeTimeout(60, TimeUnit.SECONDS)
         .build()
@@ -76,10 +87,13 @@ class DirectApiInsightProvider(
     override suspend fun analyze(payload: AiAnalysisPayload): AiInsight = withContext(Dispatchers.IO) {
         val cfg = resolveConfig()
         val dataJson = json.encodeToString(AiAnalysisPayload.serializer(), payload)
+        val cycleEnabled = prefs.cycleTrackingEnabled.first()
+        val includeCycle = cycleEnabled && payload.cycle.isNotEmpty()
+        val locale = Locale.getDefault()
         val prompt = if (payload.focus == AiAnalysisPayload.FOCUS_TODAY) {
-            AiAnalysisPrompt.buildToday(dataJson)
+            AiAnalysisPrompt.buildToday(dataJson, includeCycle = includeCycle, locale = locale)
         } else {
-            AiAnalysisPrompt.build(dataJson)
+            AiAnalysisPrompt.build(dataJson, includeCycle = includeCycle, locale = locale)
         }
         val text = complete(cfg, prompt, maxTokens = ANALYZE_MAX_TOKENS)
         val insight = runCatching {
@@ -93,19 +107,24 @@ class DirectApiInsightProvider(
         if (insight.model == null) insight.copy(model = cfg.model) else insight
     }
 
-    /** 设置页「测试连接」: 发一个最小请求, 成功返回可展示的确认文案, 失败抛可读错误。 */
+    /** Sends a minimal probe request to verify endpoint, API key, and model connectivity. */
     suspend fun testConnection(): String = withContext(Dispatchers.IO) {
         val cfg = resolveConfig()
-        complete(cfg, "请只回复两个字: 正常", maxTokens = 64)
+        val ping = if (Locale.getDefault().language.equals("zh", ignoreCase = true)) {
+            "请只回复两个字: 正常"
+        } else {
+            "Reply with only: OK"
+        }
+        complete(cfg, ping, maxTokens = 64)
         "连接正常 · ${cfg.model}"
     }
 
-    // ─── 配置 ────────────────────────────────────────────────
+    // ─── Configuration ───────────────────────────────────────
 
     private suspend fun resolveConfig(): ApiConfig {
         val preset = AiApiPresets.byId(prefs.aiApiPreset.first())
         val baseUrl = prefs.aiApiBaseUrl.first().trim().ifEmpty { preset.baseUrl }
-        val apiKey = prefs.aiApiKey.first().trim()
+        val apiKey = prefs.getApiKeyForPreset(preset.id).trim()
         val model = prefs.aiApiModel.first().trim().ifEmpty { preset.defaultModel }
         if (baseUrl.isEmpty()) throw AiInsightException("请先在设置页填写 API 地址。")
         if (apiKey.isEmpty()) throw AiInsightException("请先在设置页填写 API Key。")
@@ -113,22 +132,15 @@ class DirectApiInsightProvider(
         return ApiConfig(preset.dialect, normalizeBaseUrl(baseUrl), apiKey, model)
     }
 
-    private fun normalizeBaseUrl(raw: String): String {
-        var url = raw.trim().removeSuffix("/")
-        if (!url.startsWith("http://") && !url.startsWith("https://")) url = "https://$url"
-        return url
-    }
+    // ─── Requests ────────────────────────────────────────────
 
-    // ─── 请求 ────────────────────────────────────────────────
-
-    private fun complete(cfg: ApiConfig, prompt: String, maxTokens: Int): String = when (cfg.dialect) {
+    private suspend fun complete(cfg: ApiConfig, prompt: String, maxTokens: Int): String = when (cfg.dialect) {
         AiApiDialect.OPENAI -> completeOpenAi(cfg, prompt)
         AiApiDialect.ANTHROPIC -> completeAnthropic(cfg, prompt, maxTokens)
     }
 
-    /** OpenAI Chat Completions 协议 (DeepSeek/Kimi/通义/智谱/Gemini 兼容端点/OpenRouter 通用)。 */
-    private fun completeOpenAi(cfg: ApiConfig, prompt: String): String {
-        // 不带 temperature / max_tokens: 各家可选参数名并不统一 (如 max_completion_tokens), 省略最兼容
+    /** OpenAI Chat Completions protocol. */
+    private suspend fun completeOpenAi(cfg: ApiConfig, prompt: String): String {
         val body = buildJsonObject {
             put("model", cfg.model)
             putJsonArray("messages") {
@@ -139,8 +151,8 @@ class DirectApiInsightProvider(
             }
         }
         val root = execute(
-            cfg,
-            url = "${cfg.baseUrl}/chat/completions",
+            cfg = cfg,
+            url = resolveEndpointUrl(cfg.baseUrl, AiApiDialect.OPENAI),
             headers = mapOf("Authorization" to "Bearer ${cfg.apiKey}"),
             bodyJson = body.toString(),
         )
@@ -152,8 +164,8 @@ class DirectApiInsightProvider(
         return content
     }
 
-    /** Anthropic Messages 协议 (Claude 官方 API)。 */
-    private fun completeAnthropic(cfg: ApiConfig, prompt: String, maxTokens: Int): String {
+    /** Anthropic Messages protocol. */
+    private suspend fun completeAnthropic(cfg: ApiConfig, prompt: String, maxTokens: Int): String {
         val body = buildJsonObject {
             put("model", cfg.model)
             put("max_tokens", maxTokens)
@@ -165,8 +177,8 @@ class DirectApiInsightProvider(
             }
         }
         val root = execute(
-            cfg,
-            url = "${cfg.baseUrl}/v1/messages",
+            cfg = cfg,
+            url = resolveEndpointUrl(cfg.baseUrl, AiApiDialect.ANTHROPIC),
             headers = mapOf(
                 "x-api-key" to cfg.apiKey,
                 "anthropic-version" to "2023-06-01",
@@ -183,19 +195,30 @@ class DirectApiInsightProvider(
         return content
     }
 
-    private fun execute(
+    private suspend fun execute(
         cfg: ApiConfig,
         url: String,
         headers: Map<String, String>,
         bodyJson: String,
-    ): kotlinx.serialization.json.JsonElement {
-        val builder = Request.Builder()
-            .url(url)
-            .post(bodyJson.toRequestBody("application/json; charset=utf-8".toMediaType()))
-        headers.forEach { (k, v) -> builder.header(k, v) }
-        val response = runCatching { client.newCall(builder.build()).execute() }.getOrElse {
-            throw AiInsightException("连不上 ${cfg.baseUrl}，检查网络或 API 地址。", it)
+    ): JsonElement {
+        val request = runCatching {
+            val builder = Request.Builder()
+                .url(url)
+                .post(bodyJson.toRequestBody("application/json; charset=utf-8".toMediaType()))
+            headers.forEach { (k, v) -> builder.header(k, v) }
+            builder.build()
+        }.getOrElse { error ->
+            throw AiInsightException("API 地址或 Key 格式无效，请检查后重试。", error)
         }
+
+        val response = try {
+            client.newCall(request).awaitResponse()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw AiInsightException("连不上 ${cfg.baseUrl}，检查网络或 API 地址。", e)
+        }
+
         response.use { resp ->
             val text = resp.body?.string().orEmpty()
             if (!resp.isSuccessful) {
@@ -207,14 +230,33 @@ class DirectApiInsightProvider(
         }
     }
 
-    /** 从各家不同形状的错误体里抠出人话 ({"error":{"message":..}} / {"error":".."} / {"message":..})。 */
+    private suspend fun Call.awaitResponse(): Response = suspendCancellableCoroutine { cont ->
+        cont.invokeOnCancellation { cancel() }
+        enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (cont.isCancelled) return
+                cont.resumeWithException(e)
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                if (cont.isCancelled) {
+                    response.close()
+                    return
+                }
+                cont.resume(response) { _, res, _ ->
+                    res.close()
+                }
+            }
+        })
+    }
+
+    /** Extracts a readable error message from common provider error JSON shapes. */
     private fun describeError(code: Int, body: String): String {
         val message = runCatching {
             val root = json.parseToJsonElement(body).jsonObject
             val error = root["error"]
             when {
-                error != null && error is kotlinx.serialization.json.JsonObject ->
-                    error["message"]?.jsonPrimitive?.content
+                error is JsonObject -> error["message"]?.jsonPrimitive?.content
                 error != null -> error.jsonPrimitive.content
                 else -> root["message"]?.jsonPrimitive?.content
             }
@@ -224,8 +266,54 @@ class DirectApiInsightProvider(
 
     companion object {
         private const val ANALYZE_MAX_TOKENS = 8192
+        private val TRAILING_V1_PATTERN = Regex("/v1$", RegexOption.IGNORE_CASE)
 
-        /** 从模型输出里抠出 JSON 对象 (容忍代码围栏和前后杂质), 与 Mac 端 extract_json_object 同逻辑。 */
+        /**
+         * Validates and normalizes a provider base URL, strictly enforcing HTTPS (`https://`).
+         * Cleartext `http://` and non-HTTPS schemes are rejected with a clear [AiInsightException].
+         */
+        internal fun normalizeBaseUrl(raw: String): String {
+            var url = raw.trim().trimEnd('/')
+            if (url.isEmpty()) {
+                throw AiInsightException("请先在设置页填写 API 地址。")
+            }
+            val lower = url.lowercase(Locale.US)
+            if (lower.startsWith("http://")) {
+                throw AiInsightException("API 地址必须使用 HTTPS (https://)，不支持明文 HTTP。")
+            }
+            if (url.contains("://") && !lower.startsWith("https://")) {
+                throw AiInsightException("API 地址必须使用 HTTPS (https://)。")
+            }
+            if (!lower.startsWith("https://")) {
+                url = "https://$url"
+            }
+            val parsed = url.toHttpUrlOrNull()
+            if (parsed == null || !parsed.isHttps || parsed.host.isBlank()) {
+                throw AiInsightException("API 地址格式无效，请填写有效的 HTTPS 地址。")
+            }
+            return url.trimEnd('/')
+        }
+
+        /** Returns true iff [raw] is a valid HTTPS base URL accepted by [normalizeBaseUrl]. */
+        fun isValidHttpsBaseUrl(raw: String): Boolean =
+            runCatching { normalizeBaseUrl(raw) }.isSuccess
+
+        /**
+         * Resolves the concrete completion endpoint URL for [dialect].
+         * Strips a trailing `/v1` before appending `/v1/messages` for Anthropic to avoid `/v1/v1/messages`.
+         */
+        internal fun resolveEndpointUrl(baseUrl: String, dialect: AiApiDialect): String {
+            val normalized = normalizeBaseUrl(baseUrl)
+            return when (dialect) {
+                AiApiDialect.OPENAI -> "$normalized/chat/completions"
+                AiApiDialect.ANTHROPIC -> {
+                    val root = normalized.replace(TRAILING_V1_PATTERN, "").trimEnd('/')
+                    "$root/v1/messages"
+                }
+            }
+        }
+
+        /** Extracts the top-level JSON object from model output, tolerating markdown code fences. */
         internal fun extractJsonObject(text: String): String {
             val cleaned = text.trim()
                 .replace(Regex("^```[a-zA-Z]*\\s*"), "")

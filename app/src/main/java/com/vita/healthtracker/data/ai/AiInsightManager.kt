@@ -15,8 +15,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.CancellationException
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -29,8 +31,8 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
 /**
- * AI 洞察编排器: 打包数据 → 交给 [AiInsightProvider] → 缓存结果。
- * 跑在 app scope 上, 离开页面不中断; 结果落 DataStore, 不在家也能看上次分析。
+ * Orchestrates AI health analysis: builds privacy-scoped payloads, delegates to [AiInsightProvider],
+ * caches results locally in DataStore, and protects long-running requests with a foreground service.
  */
 class AiInsightManager(
     context: Context,
@@ -51,23 +53,43 @@ class AiInsightManager(
     }
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val stateLock = Any()
 
     private val _status = MutableStateFlow<Status>(Status.Idle)
     val status: StateFlow<Status> = _status.asStateFlow()
     private var requestJob: Job? = null
+    private var requestToken: Long = 0L
 
-    /** 今日页「AI 今日解读」独立于趋势页分析: 各自的状态/任务, 互不阻塞。 */
+    /** Today's quick briefing runs independently of trend analysis so they do not block each other. */
     private val _todayStatus = MutableStateFlow<Status>(Status.Idle)
     val todayStatus: StateFlow<Status> = _todayStatus.asStateFlow()
     private var todayJob: Job? = null
+    private var todayToken: Long = 0L
 
-    /** 前台服务引用计数: 两路分析可能并行, 最后一个结束才停服务。 */
-    private val serviceUsers = java.util.concurrent.atomic.AtomicInteger(0)
+    /** Foreground service reference count so parallel trend + today analyses share one service cleanly. */
+    private val serviceUsers = AtomicInteger(0)
 
     /**
-     * 某个分析区间上次成功的结果 (持久化), 没有则 null。
-     * 老版本只有单份缓存: 若该区间还没有自己的缓存, 且老缓存正好属于这个区间
-     * (rangeKey 缺失的更老结果按「多年全景」算——当时默认带多年摘要), 用老缓存回退。
+     * Emits true when the active AI provider preset has a non-blank encrypted API key,
+     * a valid HTTPS base URL, and a non-blank model name.
+     */
+    val isConfiguredFlow: Flow<Boolean> = combine(
+        prefs.aiApiPreset,
+        prefs.aiApiBaseUrl,
+        prefs.aiApiModel,
+        prefs.activeAiApiKey,
+    ) { presetId, customBaseUrl, customModel, apiKey ->
+        val preset = AiApiPresets.byId(presetId)
+        val effectiveUrl = customBaseUrl.trim().ifEmpty { preset.baseUrl }
+        val effectiveModel = customModel.trim().ifEmpty { preset.defaultModel }
+        apiKey.isNotBlank() &&
+            effectiveModel.isNotBlank() &&
+            DirectApiInsightProvider.isValidHttpsBaseUrl(effectiveUrl)
+    }
+
+    /**
+     * Returns the last persisted insight for [range], falling back to the legacy single-slot cache
+     * when it belongs to [range].
      */
     fun lastInsightFor(range: String): Flow<AiInsight?> =
         combine(
@@ -83,96 +105,170 @@ class AiInsightManager(
         runCatching { json.decodeFromString(AiInsight.serializer(), raw) }.getOrNull()
 
     fun requestAnalysis() {
-        if (_status.value is Status.Running) return
-        acquireService()
-        _status.value = Status.Running
-        requestJob = scope.launch {
-            try {
-                val range = prefs.aiAnalysisRange.first()
-                val payload = buildPayload(range)
-                if (payload.daily.size < MIN_DAYS) {
-                    throw AiInsightException("这个区间里有效记录只有 ${payload.daily.size} 天，先同步攒一点数据、或选更长的区间再分析。")
+        val token: Long
+        val released = AtomicBoolean(false)
+        val releaseOnce = {
+            if (released.compareAndSet(false, true)) releaseService()
+        }
+        synchronized(stateLock) {
+            if (_status.value is Status.Running && requestJob?.isActive == true) return
+            token = ++requestToken
+            _status.value = Status.Running
+            acquireService()
+            val job = scope.launch {
+                try {
+                    val range = prefs.aiAnalysisRange.first()
+                    val payload = buildPayload(range)
+                    if (payload.daily.size < MIN_DAYS) {
+                        throw AiInsightException("这个区间里有效记录只有 ${payload.daily.size} 天，先同步攒一点数据、或选更长的区间再分析。")
+                    }
+                    val insight = provider.analyze(payload).copy(
+                        analyzedAtEpochMs = System.currentTimeMillis(),
+                        daysCovered = payload.longTerm?.trackedDays ?: payload.daily.size,
+                        rangeKey = range,
+                    )
+                    prefs.saveAiInsight(range, json.encodeToString(AiInsight.serializer(), insight))
+                    synchronized(stateLock) {
+                        if (requestToken == token) {
+                            _status.value = Status.Idle
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    synchronized(stateLock) {
+                        if (requestToken == token) {
+                            _status.value = Status.Failed("分析已停止")
+                        }
+                    }
+                    throw e
+                } catch (e: Exception) {
+                    synchronized(stateLock) {
+                        if (requestToken == token) {
+                            _status.value = Status.Failed(e.message ?: "分析失败，稍后再试。")
+                        }
+                    }
+                } finally {
+                    releaseOnce()
                 }
-                val insight = provider.analyze(payload).copy(
-                    analyzedAtEpochMs = System.currentTimeMillis(),
-                    daysCovered = payload.longTerm?.trackedDays ?: payload.daily.size,
-                    rangeKey = range,
-                )
-                prefs.saveAiInsight(range, json.encodeToString(AiInsight.serializer(), insight))
-                _status.value = Status.Idle
-            } catch (e: CancellationException) {
-                _status.value = Status.Failed("分析已停止")
-            } catch (e: Exception) {
-                _status.value = Status.Failed(e.message ?: "分析失败，稍后再试。")
-            } finally {
-                releaseService()
-                requestJob = null
+            }
+            requestJob = job
+            job.invokeOnCompletion {
+                releaseOnce()
+                synchronized(stateLock) {
+                    if (requestJob === job) {
+                        requestJob = null
+                    }
+                }
             }
         }
     }
 
     fun cancelAnalysis() {
-        requestJob?.cancel()
-        if (_status.value is Status.Running) {
-            _status.value = Status.Failed("分析已停止")
+        val jobToCancel: Job?
+        synchronized(stateLock) {
+            jobToCancel = requestJob
+            requestJob = null
+            if (_status.value is Status.Running) {
+                requestToken++
+                _status.value = Status.Failed("分析已停止")
+            }
         }
+        jobToCancel?.cancel()
     }
 
     fun clearError() {
-        if (_status.value is Status.Failed) _status.value = Status.Idle
+        synchronized(stateLock) {
+            if (_status.value is Status.Failed) _status.value = Status.Idle
+        }
     }
 
-    // ─── 今日页「AI 今日解读」 ────────────────────────────────
+    // ─── Today's Quick Analysis ──────────────────────────────
 
-    /** 上次「今日解读」结果 (持久化); UI 自己判断 analyzedAt 是不是今天来决定要不要提示重新分析。 */
+    /** Persisted last "Today's Status" briefing. */
     val todayInsight: Flow<AiInsight?> = lastInsightFor(SettingsPreferences.AI_RANGE_TODAY)
 
-    /** 结合昨晚睡眠 + 近 3-7 天短期趋势的今日快速分析 (近两周明细, 不带多年摘要)。 */
+    /** Quick analysis focused on last night's sleep and the recent 3-7 day trajectory. */
     fun requestTodayAnalysis() {
-        if (_todayStatus.value is Status.Running) return
-        acquireService()
-        _todayStatus.value = Status.Running
-        todayJob = scope.launch {
-            try {
-                val payload = buildPayload(
-                    windowDays = TODAY_WINDOW_DAYS,
-                    includeLongTerm = false,
-                    cycleWindowDays = TODAY_CYCLE_WINDOW_DAYS,
-                    focus = AiAnalysisPayload.FOCUS_TODAY,
-                )
-                if (payload.daily.size < MIN_TODAY_DAYS) {
-                    throw AiInsightException("近两周有效记录只有 ${payload.daily.size} 天，先同步几天数据再分析。")
+        val token: Long
+        val released = AtomicBoolean(false)
+        val releaseOnce = {
+            if (released.compareAndSet(false, true)) releaseService()
+        }
+        synchronized(stateLock) {
+            if (_todayStatus.value is Status.Running && todayJob?.isActive == true) return
+            token = ++todayToken
+            _todayStatus.value = Status.Running
+            acquireService()
+            val job = scope.launch {
+                try {
+                    val payload = buildPayload(
+                        windowDays = TODAY_WINDOW_DAYS,
+                        includeLongTerm = false,
+                        cycleWindowDays = TODAY_CYCLE_WINDOW_DAYS,
+                        focus = AiAnalysisPayload.FOCUS_TODAY,
+                    )
+                    if (payload.daily.size < MIN_TODAY_DAYS) {
+                        throw AiInsightException("近两周有效记录只有 ${payload.daily.size} 天，先同步几天数据再分析。")
+                    }
+                    val insight = provider.analyze(payload).copy(
+                        analyzedAtEpochMs = System.currentTimeMillis(),
+                        daysCovered = payload.daily.size,
+                        rangeKey = SettingsPreferences.AI_RANGE_TODAY,
+                    )
+                    prefs.saveAiInsight(
+                        SettingsPreferences.AI_RANGE_TODAY,
+                        json.encodeToString(AiInsight.serializer(), insight),
+                    )
+                    synchronized(stateLock) {
+                        if (todayToken == token) {
+                            _todayStatus.value = Status.Idle
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    synchronized(stateLock) {
+                        if (todayToken == token) {
+                            _todayStatus.value = Status.Failed("分析已停止")
+                        }
+                    }
+                    throw e
+                } catch (e: Exception) {
+                    synchronized(stateLock) {
+                        if (todayToken == token) {
+                            _todayStatus.value = Status.Failed(e.message ?: "分析失败，稍后再试。")
+                        }
+                    }
+                } finally {
+                    releaseOnce()
                 }
-                val insight = provider.analyze(payload).copy(
-                    analyzedAtEpochMs = System.currentTimeMillis(),
-                    daysCovered = payload.daily.size,
-                    rangeKey = SettingsPreferences.AI_RANGE_TODAY,
-                )
-                prefs.saveAiInsight(
-                    SettingsPreferences.AI_RANGE_TODAY,
-                    json.encodeToString(AiInsight.serializer(), insight),
-                )
-                _todayStatus.value = Status.Idle
-            } catch (e: CancellationException) {
-                _todayStatus.value = Status.Failed("分析已停止")
-            } catch (e: Exception) {
-                _todayStatus.value = Status.Failed(e.message ?: "分析失败，稍后再试。")
-            } finally {
-                releaseService()
-                todayJob = null
+            }
+            todayJob = job
+            job.invokeOnCompletion {
+                releaseOnce()
+                synchronized(stateLock) {
+                    if (todayJob === job) {
+                        todayJob = null
+                    }
+                }
             }
         }
     }
 
     fun cancelTodayAnalysis() {
-        todayJob?.cancel()
-        if (_todayStatus.value is Status.Running) {
-            _todayStatus.value = Status.Failed("分析已停止")
+        val jobToCancel: Job?
+        synchronized(stateLock) {
+            jobToCancel = todayJob
+            todayJob = null
+            if (_todayStatus.value is Status.Running) {
+                todayToken++
+                _todayStatus.value = Status.Failed("分析已停止")
+            }
         }
+        jobToCancel?.cancel()
     }
 
     fun clearTodayError() {
-        if (_todayStatus.value is Status.Failed) _todayStatus.value = Status.Idle
+        synchronized(stateLock) {
+            if (_todayStatus.value is Status.Failed) _todayStatus.value = Status.Idle
+        }
     }
 
     private fun acquireService() {
@@ -187,10 +283,9 @@ class AiInsightManager(
     }
 
     /**
-     * 聚合日指标 + 关键明细 (charlotte 拍板的范围); 不含原始曲线 / raw JSON / 运动等其它自由文本备注。
-     * 情绪备注是例外 (charlotte 要求纳入): 随每条情绪时刻一并发送。
-     * [range] 决定近期明细窗口与是否附带多年摘要:
-     * 近三月/近一年只带对应窗口 (结果更贴近当下, 不重复多年老结论), 多年全景才附 longTerm。
+     * Builds the aggregated health summary payload sent to the user's configured AI provider.
+     * Excludes raw sensor curves, Garmin raw JSON, and workout free-text notes; includes user mood
+     * notes and (only when enabled) menstrual cycle records.
      */
     private suspend fun buildPayload(range: String): AiAnalysisPayload = buildPayload(
         windowDays = if (range == SettingsPreferences.AI_RANGE_QUARTER) QUARTER_WINDOW_DAYS else DAILY_WINDOW_DAYS,
@@ -202,7 +297,6 @@ class AiInsightManager(
     private suspend fun buildPayload(
         windowDays: Long,
         includeLongTerm: Boolean,
-        /** null = 按老规则 (多年全景 730 天, 否则至少一年); 今日聚焦传短窗口。 */
         cycleWindowDays: Long?,
         focus: String?,
     ): AiAnalysisPayload {
@@ -214,16 +308,24 @@ class AiInsightManager(
         val cycleStart = today.minusDays(
             cycleWindowDays ?: if (includeLongTerm) CYCLE_WINDOW_DAYS else maxOf(windowDays, 365L)
         )
-        // 历史查询范围: 不带多年摘要时只查到明细窗口起点, 省一次全库扫描。
+        val cycleTrackingEnabled = prefs.cycleTrackingEnabled.first()
+
         val historyStart = if (includeLongTerm) longTermStart else dailyStart
         val historyStartInstant = historyStart.atStartOfDay(zone).toInstant()
+        // Query sleep starting 1 day earlier so overnight sleep waking on historyStart (Day 1) is preserved.
+        val sleepQueryStartInstant = historyStart.minusDays(1).atStartOfDay(zone).toInstant()
         val endInstant = today.plusDays(1).atStartOfDay(zone).toInstant()
         val hhmm = DateTimeFormatter.ofPattern("HH:mm")
+
         val historyDaily = healthRepo.dailyRange(historyStart, today).first()
-        val historySleeps = healthRepo.sleepRange(historyStartInstant, endInstant).first()
+        val historySleeps = healthRepo.sleepRange(sleepQueryStartInstant, endInstant).first()
         val historyExercises = healthRepo.exerciseRange(historyStartInstant, endInstant).first()
             .filter { !it.isDeleted && ExerciseClassifier.shouldShowInStats(it, zone) }
-        val historyCycles = cycleRepo.observeRange(minOf(historyStart, cycleStart), today).first()
+        val historyCycles = if (cycleTrackingEnabled) {
+            cycleRepo.observeRange(minOf(historyStart, cycleStart), today).first()
+        } else {
+            emptyList()
+        }
 
         val daily = historyDaily
             .filter { it.date >= dailyStart.toString() }
@@ -249,7 +351,7 @@ class AiInsightManager(
                 )
             }
 
-        // 每晚主睡眠: 剔除脏数据, 同晚取最长, 归醒来那天 (与全 app 口径一致)
+        // Main sleep per night attributed to wake date, keeping the longest valid session per wake date.
         val sleeps = historySleeps
             .filter { it.totalMinutes in 1..960 }
             .groupBy { sleepDisplayDate(it, zone) }
@@ -287,21 +389,23 @@ class AiInsightManager(
                 )
             }
 
-        val cycle = historyCycles
-            .filter { it.date >= cycleStart.toString() }
-            .filter { it.flow > 0 || it.isPeriodStart || !it.symptomsCsv.isNullOrBlank() }
-            .map { c ->
-                AiCycleDay(
-                    d = c.date,
-                    flow = c.flow,
-                    start = c.isPeriodStart,
-                    symptoms = c.symptomsCsv?.takeIf { it.isNotBlank() },
-                )
-            }
+        val cycle = if (cycleTrackingEnabled) {
+            historyCycles
+                .filter { it.date >= cycleStart.toString() }
+                .filter { it.flow > 0 || it.isPeriodStart || !it.symptomsCsv.isNullOrBlank() }
+                .map { c ->
+                    AiCycleDay(
+                        d = c.date,
+                        flow = c.flow,
+                        start = c.isPeriodStart,
+                        symptoms = c.symptomsCsv?.takeIf { it.isNotBlank() },
+                    )
+                }
+        } else {
+            emptyList()
+        }
 
-        // 一天可能多条情绪时刻: 发主导情绪 + 当天平均价 + 每条时刻(含用户备注),
-        // 让模型看清一天内的起伏和用户亲手写下的缘由 (charlotte 要求备注纳入分析),
-        // 不再只发主导一条。发情绪名而非 id: 自定义情绪 id 是 UUID, 对模型没语义。
+        // Daily mood summary + intraday moments (including user-written context notes).
         val moods = MoodAggregator.daily(moodRepo.observeRange(dailyStart, today).first(), zone)
             .toSortedMap()
             .map { (date, day) ->
@@ -328,6 +432,15 @@ class AiInsightManager(
             AiHabit(name = def.name, doneDates = dates)
         }
 
+        val longTermSleeps = if (includeLongTerm) {
+            historySleeps.filter { sleep ->
+                val wakeDate = sleepDisplayDate(sleep, zone)
+                wakeDate != null && wakeDate >= historyStart && wakeDate <= today
+            }
+        } else {
+            emptyList()
+        }
+
         return AiAnalysisPayload(
             generatedAt = today.toString(),
             zone = zone.id,
@@ -342,7 +455,7 @@ class AiInsightManager(
             longTerm = if (includeLongTerm) {
                 AiLongTermSummaryBuilder.build(
                     daily = historyDaily,
-                    sleeps = historySleeps,
+                    sleeps = longTermSleeps,
                     exercises = historyExercises,
                     cycles = historyCycles,
                     zone = zone,
@@ -369,9 +482,7 @@ class AiInsightManager(
         private const val CYCLE_WINDOW_DAYS = 730L
         private const val MIN_DAYS = 7
 
-        /** 今日解读: 近两周明细足够看清 3-7 天走向, 又比整年 payload 快得多。 */
         private const val TODAY_WINDOW_DAYS = 14L
-        /** 今日解读带 90 天周期记录, 让模型知道现在处于经期哪个位置。 */
         private const val TODAY_CYCLE_WINDOW_DAYS = 90L
         private const val MIN_TODAY_DAYS = 3
     }

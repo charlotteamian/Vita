@@ -3,20 +3,20 @@ package com.vita.healthtracker.data.ai
 import kotlinx.serialization.Serializable
 
 /**
- * 发送给 AI 分析的数据包 (聚合日指标 + 关键明细)。
- * 字段名刻意取短: 一年数据会按 JSON 原样进入模型上下文, 短字段名省 token。
- * 不包含: 原始心率/压力曲线、Garmin raw JSON、运动等其它自由文本备注。
- * 情绪备注 (moods[].moments[].note) 是例外——charlotte 明确要求纳入分析。
+ * Aggregated health payload sent to the user's configured AI provider for analysis.
+ * Field names are kept compact to reduce token usage across multi-month windows.
+ * Excludes raw heart-rate/stress curves, Garmin raw JSON, and workout free-text notes;
+ * mood notes (moods[].moments[].note) are included for context.
  */
 @Serializable
 data class AiAnalysisPayload(
     val generatedAt: String,
     val zone: String,
-    /** 本次分析的近期明细窗口天数 (14/90/365), 让模型知道用户选了多大的区间。 */
+    /** Recent detail window size in days (14/90/365). */
     val windowDays: Int? = null,
-    /** [FOCUS_TODAY] = 「今日状态」快速分析 (今日页): 结合昨晚睡眠讲今天 + 近 3-7 天短期趋势。null = 趋势页常规分析。 */
+    /** [FOCUS_TODAY] for Today's quick briefing; null for standard multi-month trend analysis. */
     val focus: String? = null,
-    /** 多年压缩摘要; 用户选「近三月/近一年」时不带, 模型只分析近期。 */
+    /** Multi-year compressed summary; omitted for quarter/year-only analyses. */
     val longTerm: AiLongTermSummary? = null,
     val daily: List<AiDailyMetric> = emptyList(),
     val sleeps: List<AiNightSleep> = emptyList(),
@@ -26,7 +26,6 @@ data class AiAnalysisPayload(
     val habits: List<AiHabit> = emptyList(),
 ) {
     companion object {
-        /** 今日聚焦分析; 服务端/直连提示词按它切换今日模板。 */
         const val FOCUS_TODAY = "today"
     }
 }
@@ -35,24 +34,24 @@ data class AiAnalysisPayload(
 data class AiDailyMetric(
     val d: String,
     val steps: Long? = null,
-    val km: Double? = null,          // 总距离 (公里)
-    val kcal: Int? = null,           // 活动消耗
+    val km: Double? = null,
+    val kcal: Int? = null,
     val avgHr: Int? = null,
-    val rhr: Int? = null,            // 静息心率
+    val rhr: Int? = null,
     val hrv: Int? = null,
     val stress: Int? = null,
-    val bbHigh: Int? = null,         // 身体电量高点
+    val bbHigh: Int? = null,
     val bbLow: Int? = null,
     val spo2: Int? = null,
     val resp: Double? = null,
     val weight: Double? = null,
 )
 
-/** 每晚主睡眠 (同晚多条记录只取最长一条, 归醒来那天)。 */
+/** Main nightly sleep session attributed to wake date. */
 @Serializable
 data class AiNightSleep(
-    val d: String,                   // 醒来日期
-    val start: String? = null,       // 入睡时刻 HH:mm
+    val d: String,
+    val start: String? = null,
     val min: Long,
     val deep: Long? = null,
     val light: Long? = null,
@@ -69,30 +68,30 @@ data class AiExercise(
     val km: Double? = null,
     val kcal: Int? = null,
     val avgHr: Int? = null,
-    val te: Double? = null,          // 训练效果
+    val te: Double? = null,
 )
 
 @Serializable
 data class AiCycleDay(
     val d: String,
-    val flow: Int,                   // 0=无 1=点滴 2=轻 3=中 4=重
+    val flow: Int,
     val start: Boolean = false,
     val symptoms: String? = null,
 )
 
-/** 一天的情绪: 主导情绪 + 平均情绪价 + 当天所有时刻 (含用户备注)。 */
+/** Daily mood summary plus intraday mood check-ins (including user context notes). */
 @Serializable
 data class AiMoodDay(
     val d: String,
-    val mood: String,                            // 当天主导 / 最能代表这天的情绪名
-    val valence: Double? = null,                 // 当天平均情绪价 1-5, 越低整体越低落
+    val mood: String,
+    val valence: Double? = null,
     val moments: List<AiMoodMoment> = emptyList(),
 )
 
-/** 一天里的一条情绪时刻。note 是用户随手写下的处境/缘由, 明确要求纳入分析。 */
+/** Single intraday mood moment with optional user-written context note. */
 @Serializable
 data class AiMoodMoment(
-    val t: String,                               // 记录时刻 HH:mm
+    val t: String,
     val mood: String,
     val note: String? = null,
 )
@@ -144,7 +143,7 @@ data class AiLongTermShift(
 @Serializable
 data class AiInsightItem(val title: String, val body: String)
 
-/** AI 返回的结构化洞察。analyzedAtEpochMs / daysCovered / rangeKey 由客户端落库时补打。 */
+/** Structured insight returned by AI analysis, annotated with local metadata on save. */
 @Serializable
 data class AiInsight(
     val overall: String,
@@ -156,9 +155,8 @@ data class AiInsight(
     val model: String? = null,
     val analyzedAtEpochMs: Long = 0L,
     val daysCovered: Int = 0,
-    /** 当次选择的分析区间 (SettingsPreferences.AI_RANGE_*), 老缓存没有该字段。 */
     val rangeKey: String? = null,
 )
 
-/** AI 分析失败时抛出的、可直接展示给用户的错误。 */
+/** User-presentable exception thrown when AI analysis cannot complete. */
 class AiInsightException(message: String, cause: Throwable? = null) : Exception(message, cause)

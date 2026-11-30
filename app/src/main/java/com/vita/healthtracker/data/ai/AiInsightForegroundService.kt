@@ -19,17 +19,31 @@ class AiInsightForegroundService : Service() {
     override fun onCreate() {
         super.onCreate()
         ensureChannel()
-        startForeground(NotificationId, buildNotification())
+        runCatching {
+            startForeground(NotificationId, buildNotification())
+        }.onFailure {
+            stopSelf()
+            return
+        }
         acquireWakeLock()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ActionStop) {
-            (application as VitaApplication).container.aiInsightManager.cancelAnalysis()
+            cancelAllAnalyses()
             stopSelf()
             return START_NOT_STICKY
         }
         return START_NOT_STICKY
+    }
+
+    /**
+     * Android 15 (API 35) enforces a timeout on `dataSync` foreground services.
+     * Cancel both trend and today analyses cleanly and stop the service to avoid RemoteServiceException.
+     */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        cancelAllAnalyses()
+        stopSelf(startId)
     }
 
     override fun onDestroy() {
@@ -38,6 +52,14 @@ class AiInsightForegroundService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun cancelAllAnalyses() {
+        runCatching {
+            val manager = (application as? VitaApplication)?.container?.aiInsightManager ?: return
+            manager.cancelAnalysis()
+            manager.cancelTodayAnalysis()
+        }
+    }
 
     private fun buildNotification(): Notification {
         val openIntent = PendingIntent.getActivity(

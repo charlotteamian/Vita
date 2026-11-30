@@ -48,6 +48,14 @@ val personalStoreFile = providers.environmentVariable("VITA_SIGNING_KEYSTORE_PAT
 val personalStorePassword = providers.environmentVariable("VITA_SIGNING_STORE_PASSWORD").orElse("android")
 val personalKeyAlias = providers.environmentVariable("VITA_SIGNING_KEY_ALIAS").orElse("androiddebugkey")
 val personalKeyPassword = providers.environmentVariable("VITA_SIGNING_KEY_PASSWORD").orElse("android")
+val releaseStoreFile = providers.environmentVariable("VITA_RELEASE_KEYSTORE_PATH").orNull?.takeIf { it.isNotBlank() }
+val releaseStorePassword = providers.environmentVariable("VITA_RELEASE_STORE_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+val releaseKeyAlias = providers.environmentVariable("VITA_RELEASE_KEY_ALIAS").orNull?.takeIf { it.isNotBlank() }
+val releaseKeyPassword = providers.environmentVariable("VITA_RELEASE_KEY_PASSWORD").orNull?.takeIf { it.isNotBlank() }
+val hasReleaseSigning = releaseStoreFile != null &&
+    releaseStorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
 
 android {
     namespace = "com.vita.healthtracker"
@@ -76,11 +84,23 @@ android {
             keyAlias = personalKeyAlias.get()
             keyPassword = personalKeyPassword.get()
         }
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFile!!)
+                storePassword = releaseStorePassword!!
+                keyAlias = releaseKeyAlias!!
+                keyPassword = releaseKeyPassword!!
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

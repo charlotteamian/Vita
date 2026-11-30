@@ -1,5 +1,6 @@
 package com.vita.healthtracker.data.update
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
@@ -21,9 +22,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import okhttp3.OkHttpClient
 
 enum class UpdatePhase { Idle, Checking, Latest, Available, Downloading, Ready, Failed }
 
@@ -35,6 +36,7 @@ data class AppUpdateState(
     val downloadedApk: File? = null,
 ) {
     val busy: Boolean get() = phase == UpdatePhase.Checking || phase == UpdatePhase.Downloading
+    val hasVerifiedApk: Boolean get() = phase == UpdatePhase.Ready && downloadedApk?.isFile == true
 }
 
 /** Downloads belong to the application scope, so leaving Settings does not discard progress. */
@@ -76,6 +78,8 @@ class AppUpdateManager(
         job = scope.launch {
             try {
                 val apk = withContext(Dispatchers.IO) { downloadAndVerify(available) }
+                // Transition to Ready without launching an Activity from the background (Android 10+ BAL safe);
+                // UI observes state.hasVerifiedApk and surfaces a clickable install action.
                 _state.value = _state.value.copy(phase = UpdatePhase.Ready, progress = 100, downloadedApk = apk)
             } catch (error: Exception) {
                 handleFailure(error)
@@ -83,7 +87,12 @@ class AppUpdateManager(
         }
     }
 
-    fun installDownloadedUpdate() {
+    /**
+     * Re-verifies the downloaded APK and opens the Android system package installer.
+     * Call from an explicit foreground user action (such as an "Install update" button)
+     * so Android 10+ background activity launch restrictions never block installation.
+     */
+    fun installVerifiedApk(activityContext: Context? = null) {
         if (job?.isActive == true) return
         val snapshot = _state.value
         val available = snapshot.available ?: return
@@ -93,14 +102,32 @@ class AppUpdateManager(
                 withContext(Dispatchers.IO) { verifyDownloaded(apk, available.manifest) }
                 if (!context.packageManager.canRequestPackageInstalls()) throw UpdateException(UpdateError.InstallPermission)
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", apk)
+                val launchContext = activityContext ?: context
                 val intent = Intent(Intent.ACTION_VIEW)
                     .setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                withContext(Dispatchers.Main) { context.startActivity(intent) }
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    .apply {
+                        if (launchContext !is Activity) {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                    }
+                withContext(Dispatchers.Main) { launchContext.startActivity(intent) }
                 _state.value = snapshot.copy(phase = UpdatePhase.Ready, error = null)
             } catch (error: Exception) {
                 handleFailure(error, UpdateError.InstallerUnavailable)
             }
+        }
+    }
+
+    /** Compatibility alias delegating to [installVerifiedApk]. */
+    fun installDownloadedUpdate() = installVerifiedApk()
+
+    /** Removes all cached update APKs and temporary partial downloads from `cacheDir/updates/`. */
+    fun clearCachedUpdates() {
+        val directory = File(context.cacheDir, UPDATES_DIR_NAME)
+        pruneOldApks(directory, keepFileName = null)
+        if (_state.value.phase == UpdatePhase.Ready) {
+            _state.value = _state.value.copy(phase = UpdatePhase.Idle, downloadedApk = null)
         }
     }
 
@@ -146,9 +173,12 @@ class AppUpdateManager(
     }
 
     private suspend fun downloadAndVerify(update: AvailableUpdate): File {
-        val directory = File(context.cacheDir, "updates")
+        val directory = File(context.cacheDir, UPDATES_DIR_NAME)
         if (!directory.exists() && !directory.mkdirs()) throw IOException("Cannot create update cache")
-        val apk = File(directory, "vita-${update.manifest.versionCode}.apk")
+        val targetName = "vita-${update.manifest.versionCode}.apk"
+        // Prune older cached vita-*.apk and stale partial files before reusing or downloading.
+        pruneOldApks(directory, keepFileName = targetName)
+        val apk = File(directory, targetName)
         if (apk.isFile) {
             try {
                 verifyDownloaded(apk, update.manifest)
@@ -191,10 +221,24 @@ class AppUpdateManager(
                 }
             }
             verifyArchive(partial, update.manifest)
+            pruneOldApks(directory, keepFileName = partial.name)
+            if (apk.exists()) apk.delete()
             if (!partial.renameTo(apk)) throw IOException("Cannot save update APK")
             return apk
         } finally {
             partial.delete()
+        }
+    }
+
+    private fun pruneOldApks(directory: File, keepFileName: String?) {
+        directory.listFiles()?.forEach { file ->
+            if (file.isFile &&
+                file.name.startsWith("vita-") &&
+                file.name.endsWith(".apk") &&
+                file.name != keepFileName
+            ) {
+                file.delete()
+            }
         }
     }
 
@@ -282,5 +326,9 @@ class AppUpdateManager(
             }
         }
         throw UpdateException(UpdateError.InvalidRelease)
+    }
+
+    companion object {
+        const val UPDATES_DIR_NAME = "updates"
     }
 }

@@ -1,6 +1,7 @@
 package com.vita.healthtracker.data.weather
 
 import java.util.Locale
+import kotlin.math.round
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -8,8 +9,8 @@ import okhttp3.Request
 import org.json.JSONObject
 
 /**
- * Open-Meteo 天气客户端。免费、无需 API key、无需注册。
- * 只取按天的天气代码 + 当日最高/最低气温, 含最近若干天 (past_days), 用于补齐近几天。
+ * Open-Meteo weather client (free, no API key or registration).
+ * Rounds coordinates to 0.1 degree (~11 km coarse precision) before making any network request.
  */
 class OpenMeteoClient(
     private val client: OkHttpClient = OkHttpClient(),
@@ -23,13 +24,7 @@ class OpenMeteoClient(
 
     suspend fun recentDaily(lat: Double, lon: Double, pastDays: Int): List<DailyWeather> =
         withContext(Dispatchers.IO) {
-            val url = String.format(
-                Locale.US,
-                "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f" +
-                    "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
-                    "&past_days=%d&forecast_days=1&timezone=auto",
-                lat, lon, pastDays.coerceIn(0, 92),
-            )
+            val url = buildForecastUrl(lat, lon, pastDays)
             runCatching {
                 client.newCall(Request.Builder().url(url).build()).execute().use { resp ->
                     if (!resp.isSuccessful) return@use emptyList<DailyWeather>()
@@ -55,6 +50,31 @@ class OpenMeteoClient(
                 tMax = tMax?.optDouble(i)?.takeIf { !it.isNaN() },
                 tMin = tMin?.optDouble(i)?.takeIf { !it.isNaN() },
             )
+        }
+    }
+
+    companion object {
+        /**
+         * Builds the Open-Meteo forecast URL using coarse 0.1-degree (~11 km) rounded coordinates
+         * formatted strictly with [Locale.US].
+         */
+        internal fun buildForecastUrl(lat: Double, lon: Double, pastDays: Int): String {
+            val coarseLat = roundToTenth(lat.coerceIn(-90.0, 90.0))
+            val coarseLon = roundToTenth(lon.coerceIn(-180.0, 180.0))
+            return String.format(
+                Locale.US,
+                "https://api.open-meteo.com/v1/forecast?latitude=%.1f&longitude=%.1f" +
+                    "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
+                    "&past_days=%d&forecast_days=1&timezone=auto",
+                coarseLat,
+                coarseLon,
+                pastDays.coerceIn(0, 92),
+            )
+        }
+
+        private fun roundToTenth(value: Double): Double {
+            val rounded = round(value * 10.0) / 10.0
+            return if (rounded == 0.0) 0.0 else rounded
         }
     }
 }

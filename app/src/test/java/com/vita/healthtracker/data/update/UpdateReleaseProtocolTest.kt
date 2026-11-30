@@ -79,7 +79,7 @@ class UpdateReleaseProtocolTest {
             url.replace("github.com", "github.com.evil.example"),
             url.replace("github.com", "user:password@github.com"),
             url.replace("github.com", "github.com:8443"),
-            url.replace("charlotteamian/Vita", "charlotteamian/Fortuna"),
+            url.replace("charlotteamian/Vita", "example/other-app"),
             url.replace("v0.3.0", "v0.2.0"),
             "$url?redirect=1", "$url#fragment",
         ).forEach {
