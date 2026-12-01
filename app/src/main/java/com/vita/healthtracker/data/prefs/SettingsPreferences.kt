@@ -346,7 +346,7 @@ class SettingsPreferences(
         const val AI_RANGE_TODAY = "today"
 
         const val DEFAULT_AI_PRESET = "deepseek"
-        const val DEFAULT_DAILY_STEP_GOAL = 8000
+        const val DEFAULT_DAILY_STEP_GOAL = 10000
         const val DEFAULT_DAILY_ACTIVE_CALORIE_GOAL = 400
         const val DEFAULT_DAILY_EXERCISE_MINUTES_GOAL = 30
         const val DEFAULT_STRIDE_LENGTH_METERS = 0.72f

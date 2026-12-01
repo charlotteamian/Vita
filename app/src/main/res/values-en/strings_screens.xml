@@ -132,4 +132,57 @@
     <string name="account_hc_guide_body">Most Android watches and fitness apps sync natively with Android Health Connect, so you don\'t need to enter third-party passwords here:</string>
     <string name="account_hc_guide_step_1">1. Open your watch\'s companion app (e.g., Samsung Health, Mi Fitness, Fitbit) and enable syncing to Health Connect.</string>
     <string name="account_hc_guide_step_2">2. Open Settings → Health Connect in Vita and grant read permissions to automatically sync steps, heart rate, sleep, and workouts.</string>
+
+    <!-- Stats Calendar Activity Rings & Habit Check-in (StatsScreen) -->
+    <string name="stats_calendar_summary_both">All rings closed %1$d d · Habits full %2$d d</string>
+    <string name="stats_calendar_summary_rings_only">All rings closed %1$d d</string>
+    <string name="stats_calendar_legend_steps">Steps</string>
+    <string name="stats_calendar_legend_calories">Cal</string>
+    <string name="stats_calendar_legend_exercise">Min</string>
+    <string name="stats_calendar_legend_habits">Habits</string>
+    <string name="stats_calendar_goals_action">Goals ›</string>
+    <string name="stats_day_goals_title">Daily Goals</string>
+    <string name="stats_day_goal_steps_label">Steps</string>
+    <string name="stats_day_goal_steps_progress">%1$s / %2$s steps</string>
+    <string name="stats_day_goal_calories_label">Active Cal</string>
+    <string name="stats_day_goal_calories_progress">%1$d / %2$d kcal</string>
+    <string name="stats_day_goal_exercise_label">Exercise</string>
+    <string name="stats_day_goal_exercise_progress">%1$d / %2$d min</string>
+    <string name="stats_day_habits_title">Habit Check-in</string>
+    <string name="stats_day_habits_count">%1$d / %2$d</string>
+    <string name="stats_day_habits_manage">Manage Habits ›</string>
+    <string name="stats_day_habits_future_hint">Future dates cannot be checked in</string>
+    <string name="stats_day_habits_archived_tag">Archived</string>
+    <string name="stats_day_habits_empty">No habits yet. Tap \"Manage Habits\" to add one.</string>
+
+    <!-- Habit Detail / Management Screen (HabitDetailScreen) -->
+    <string name="habit_detail_title">Habits</string>
+    <string name="habit_detail_back">Back</string>
+    <string name="habit_detail_manage">Manage</string>
+    <string name="habit_detail_add">New Habit</string>
+    <string name="habit_detail_backfill_tip">Tip: Historical backfill and daily check-ins now live in the Data tab calendar.</string>
+    <string name="habit_detail_streak_title">Streak</string>
+    <string name="habit_detail_current_streak_suffix">day current streak</string>
+    <string name="habit_detail_longest_streak">Best %1$d d</string>
+    <string name="habit_detail_empty">No habits yet. Tap + at the top right to add one.</string>
+    <string name="habit_detail_summary_title">Habit Summary</string>
+    <string name="habit_detail_stat_current_streak">Streak %1$d d</string>
+    <string name="habit_detail_stat_longest_streak">Best %1$d d</string>
+    <string name="habit_detail_stat_total_done">Total %1$d d</string>
+    <string name="habit_detail_recent_7_days">Last 7d</string>
+    <string name="habit_detail_archived_section">Archived Habits</string>
+    <string name="habit_detail_action_rename">Rename</string>
+    <string name="habit_detail_action_archive">Archive</string>
+    <string name="habit_detail_action_restore">Restore</string>
+    <string name="habit_detail_dialog_create_title">New Habit</string>
+    <string name="habit_detail_dialog_name_label">Habit Name</string>
+    <string name="habit_detail_dialog_add">Add</string>
+    <string name="habit_detail_dialog_cancel">Cancel</string>
+    <string name="habit_detail_dialog_save">Save</string>
+    <string name="habit_detail_dialog_done">Done</string>
+    <string name="habit_detail_dialog_rename_title">Rename Habit</string>
+    <string name="habit_detail_dialog_archive_title">Archive Habit</string>
+    <string name="habit_detail_dialog_archive_body">Archive \"%1$s\"? Past check-ins will remain on the calendar, and you can restore it anytime.</string>
+    <string name="habit_detail_dialog_manage_title">Manage Habits</string>
+    <string name="habit_detail_dialog_manage_empty">No habits yet.</string>
 </resources>

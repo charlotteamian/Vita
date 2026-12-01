@@ -4,11 +4,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.vita.healthtracker.data.local.entity.DailyHealthSnapshot
 import com.vita.healthtracker.data.local.entity.ExerciseSession
+import com.vita.healthtracker.data.local.entity.HabitCheckIn
+import com.vita.healthtracker.data.local.entity.HabitDefinition
 import com.vita.healthtracker.data.local.entity.SleepSession
 import com.vita.healthtracker.data.prefs.SettingsPreferences
 import com.vita.healthtracker.data.prefs.UnitSystem
+import com.vita.healthtracker.data.repository.HabitRepository
 import com.vita.healthtracker.data.repository.HealthRepository
+import com.vita.healthtracker.domain.CalendarRingsCalculator
+import com.vita.healthtracker.domain.DailyGoals
+import com.vita.healthtracker.domain.DayGoalSummary
+import com.vita.healthtracker.domain.DayHabitItem
 import com.vita.healthtracker.domain.ExerciseClassifier
+import com.vita.healthtracker.domain.MonthRingSummary
 import com.vita.healthtracker.ui.components.StatsRange
 import java.time.DayOfWeek
 import java.time.Instant
@@ -23,6 +31,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 data class StatsUiState(
     val range: StatsRange = StatsRange.Week,
@@ -31,8 +40,17 @@ data class StatsUiState(
     val exercises: List<ExerciseSession> = emptyList(),
     val calendarMonth: YearMonth = YearMonth.now(),
     val calendarDays: List<StatsCalendarDay> = emptyList(),
+    val monthRingSummary: MonthRingSummary = MonthRingSummary(
+        fullClosedDays = 0,
+        habitFullDays = 0,
+        isPhoneOnlyDegraded = false,
+    ),
     val historyMonths: List<StatsHistoryMonth> = emptyList(),
     val selectedDay: StatsDayDetail? = null,
+    val selectedDayGoalSummary: DayGoalSummary? = null,
+    val selectedDayHabits: List<DayHabitItem> = emptyList(),
+    val hasAnyHabits: Boolean = false,
+    val dailyGoals: DailyGoals = DailyGoals(),
     /** X 轴标签列表（与 daily 一一对应） */
     val xLabels: List<String> = emptyList(),
     /** 日视图下拉的「昨日 / 过去三天 / 过去七天」汇总。 */
@@ -114,6 +132,7 @@ data class StatsSleepSummary(
 data class StatsCalendarDay(
     val date: LocalDate,
     val inMonth: Boolean,
+    val goalSummary: DayGoalSummary,
     val hasSteps: Boolean = false,
     val hasDistance: Boolean = false,
     val hasCalories: Boolean = false,
@@ -122,7 +141,8 @@ data class StatsCalendarDay(
     val hasExercise: Boolean = false,
 ) {
     val hasAnyData: Boolean
-        get() = hasSteps || hasDistance || hasCalories || hasHeart || hasSleep || hasExercise
+        get() = goalSummary.hasAnyPhysiologicalData || goalSummary.habitsCompleted > 0 ||
+            hasSteps || hasDistance || hasCalories || hasHeart || hasSleep || hasExercise
 }
 
 data class StatsDayDetail(
@@ -138,12 +158,15 @@ data class StatsDayDetail(
 class StatsViewModel(
     private val repo: HealthRepository,
     private val prefs: SettingsPreferences,
+    private val habitRepo: HabitRepository,
 ) : ViewModel() {
 
     private val _range = MutableStateFlow(StatsRange.Week)
     private val _calendarMonth = MutableStateFlow(YearMonth.now())
     private val _selectedDate = MutableStateFlow(LocalDate.now())
     private val _anchor = MutableStateFlow(LocalDate.now())
+    @Volatile
+    private var latestCheckInStatusByKey: Map<Pair<String, String>, Int> = emptyMap()
 
     // B-L5: 全量历史只订阅一次，切日期/翻月/切粒度不再重建 Room 查询或重复去重。
     private val fullHistoryFlow: Flow<ChartSource> = run {
@@ -156,6 +179,14 @@ class StatsViewModel(
         ) { daily, sleeps, exercises -> ChartSource(daily, sleeps, exercises) }
     }
 
+    private val habitHistoryFlow: Flow<HabitSource> = combine(
+        habitRepo.observeAllHabits(),
+        habitRepo.observeCheckIns(HISTORY_START, MAX_DATE),
+    ) { habits, checkIns ->
+        latestCheckInStatusByKey = checkIns.associate { (it.habitId to it.date) to it.status }
+        HabitSource(habits, checkIns)
+    }
+
     private val navInputsFlow: Flow<StatsNavInputs> = combine(
         _range,
         _calendarMonth,
@@ -165,19 +196,33 @@ class StatsViewModel(
         StatsNavInputs(range, calendarMonth, selectedDate, anchor)
     }
 
+    private val goalsFlow: Flow<DailyGoals> = combine(
+        prefs.dailyStepGoal,
+        prefs.dailyActiveCalorieGoal,
+        prefs.dailyExerciseMinutesGoal,
+    ) { stepGoal, calorieGoal, exerciseGoal ->
+        DailyGoals(
+            stepGoal = stepGoal,
+            activeCalorieGoal = calorieGoal,
+            exerciseMinutesGoal = exerciseGoal,
+        )
+    }
+
     private val prefsFlow: Flow<StatsPrefs> = combine(
         prefs.weekStartDay,
         prefs.hideShortNightWalks,
         prefs.unitSystem,
-    ) { weekStart, hideShortNightWalks, unitSystem ->
-        StatsPrefs(weekStart, hideShortNightWalks, unitSystem)
+        goalsFlow,
+    ) { weekStart, hideShortNightWalks, unitSystem, goals ->
+        StatsPrefs(weekStart, hideShortNightWalks, unitSystem, goals)
     }
 
     val state: StateFlow<StatsUiState> = combine(
         navInputsFlow,
         prefsFlow,
         fullHistoryFlow,
-    ) { input, statsPrefs, history ->
+        habitHistoryFlow,
+    ) { input, statsPrefs, history, habitSource ->
         val range = input.range
         val weekStart = statsPrefs.weekStartDay
         val calendarMonth = input.calendarMonth
@@ -204,10 +249,51 @@ class StatsViewModel(
         val exercisesByDate = visibleHistoryExercises.groupBy {
             runCatching { Instant.ofEpochMilli(it.startEpochMs).atZone(zone).toLocalDate() }.getOrNull()
         }
+        val checkInsByDate = habitSource.checkIns.groupBy { it.date }
+        val isPhoneOnlyDegraded = CalendarRingsCalculator.isPhoneOnlyMonth(
+            month = calendarMonth,
+            dailyByDate = dailyByDate,
+            exercisesByDate = exercisesByDate,
+        )
 
         val historyMonths = buildHistoryMonths(history.daily, history.sleeps, visibleHistoryExercises, zone)
-        val calendarDays = buildCalendarDays(calendarMonth, weekStart, dailyByDate, sleepsByDate, exercisesByDate)
+        val calendarDays = buildCalendarDays(
+            month = calendarMonth,
+            weekStart = weekStart,
+            dailyByDate = dailyByDate,
+            sleepsByDate = sleepsByDate,
+            exercisesByDate = exercisesByDate,
+            allHabits = habitSource.habits,
+            checkInsByDate = checkInsByDate,
+            goals = statsPrefs.dailyGoals,
+            isPhoneOnlyDegraded = isPhoneOnlyDegraded,
+            zone = zone,
+        )
+        val monthRingSummary = CalendarRingsCalculator.calculateMonthSummary(
+            inMonthDaySummaries = calendarDays.filter { it.inMonth }.map { it.goalSummary },
+            isPhoneOnlyDegraded = isPhoneOnlyDegraded,
+        )
         val selectedDay = buildDayDetail(selectedDate, dailyByDate, sleepsByDate, exercisesByDate)
+        val selectedDayCheckIns = checkInsByDate[selectedDate.toString()].orEmpty()
+        val selectedDayGoalSummary = calendarDays.firstOrNull { it.date == selectedDate }?.goalSummary
+            ?: CalendarRingsCalculator.calculateDay(
+                date = selectedDate,
+                daily = dailyByDate[selectedDate.toString()],
+                dayExercises = exercisesByDate[selectedDate].orEmpty(),
+                allHabits = habitSource.habits,
+                dayCheckIns = selectedDayCheckIns,
+                goals = statsPrefs.dailyGoals,
+                isPhoneOnlyDegraded = isPhoneOnlyDegraded,
+                hasSleep = sleepsByDate[selectedDate].orEmpty().any { it.totalMinutes > 0 },
+                zone = zone,
+            )
+        val selectedDayHabits = CalendarRingsCalculator.dayHabitItems(
+            date = selectedDate,
+            allHabits = habitSource.habits,
+            dayCheckIns = selectedDayCheckIns,
+        )
+        val hasAnyHabits = habitSource.habits.any { !it.isArchived } ||
+            calendarDays.any { it.inMonth && it.goalSummary.habitsExpected > 0 }
 
         if (range == StatsRange.All) {
             return@combine StatsUiState(
@@ -217,8 +303,13 @@ class StatsViewModel(
                 exercises = visibleHistoryExercises.sortedByDescending { it.startEpochMs },
                 calendarMonth = calendarMonth,
                 calendarDays = calendarDays,
+                monthRingSummary = monthRingSummary,
                 historyMonths = historyMonths,
                 selectedDay = selectedDay,
+                selectedDayGoalSummary = selectedDayGoalSummary,
+                selectedDayHabits = selectedDayHabits,
+                hasAnyHabits = hasAnyHabits,
+                dailyGoals = statsPrefs.dailyGoals,
                 xLabels = emptyList(),
                 dayExtras = emptyList(),
                 allTimeSummary = buildAllTimeSummary(history.daily, history.sleeps, visibleHistoryExercises, zone),
@@ -331,8 +422,13 @@ class StatsViewModel(
             exercises = detailExercises,
             calendarMonth = calendarMonth,
             calendarDays = calendarDays,
+            monthRingSummary = monthRingSummary,
             historyMonths = historyMonths,
             selectedDay = selectedDay,
+            selectedDayGoalSummary = selectedDayGoalSummary,
+            selectedDayHabits = selectedDayHabits,
+            hasAnyHabits = hasAnyHabits,
+            dailyGoals = statsPrefs.dailyGoals,
             xLabels = xLabels,
             dayExtras = dayExtras,
             periodLabel = periodLabel,
@@ -613,29 +709,49 @@ class StatsViewModel(
             (hrv ?: 0) > 0 ||
             (weightKg ?: 0.0) > 0.0
 
-    /** B-L4: 按 weekStartDay 偏好对齐日历网格（周一或周日起始）。 */
+    /** B-L4: 按 weekStartDay 偏好对齐日历网格（周一或周日起始），计算三环进度与习惯角标。 */
     private fun buildCalendarDays(
         month: YearMonth,
         weekStart: DayOfWeek,
         dailyByDate: Map<String, DailyHealthSnapshot>,
         sleepsByDate: Map<LocalDate?, List<SleepSession>>,
         exercisesByDate: Map<LocalDate?, List<ExerciseSession>>,
+        allHabits: List<HabitDefinition>,
+        checkInsByDate: Map<String, List<HabitCheckIn>>,
+        goals: DailyGoals,
+        isPhoneOnlyDegraded: Boolean,
+        zone: ZoneId,
     ): List<StatsCalendarDay> {
         val first = month.atDay(1)
         val gridStart = first.minusDays(((first.dayOfWeek.value - weekStart.value + 7) % 7).toLong())
         return (0 until 42).map { offset ->
             val date = gridStart.plusDays(offset.toLong())
-            val daily = dailyByDate[date.toString()]
+            val dateStr = date.toString()
+            val daily = dailyByDate[dateStr]
             val daySleeps = sleepsByDate[date].orEmpty()
             val dayExercises = exercisesByDate[date].orEmpty()
+            val dayCheckIns = checkInsByDate[dateStr].orEmpty()
+            val hasSleep = daySleeps.any { it.totalMinutes > 0 }
+            val goalSummary = CalendarRingsCalculator.calculateDay(
+                date = date,
+                daily = daily,
+                dayExercises = dayExercises,
+                allHabits = allHabits,
+                dayCheckIns = dayCheckIns,
+                goals = goals,
+                isPhoneOnlyDegraded = isPhoneOnlyDegraded,
+                hasSleep = hasSleep,
+                zone = zone,
+            )
             StatsCalendarDay(
                 date = date,
                 inMonth = YearMonth.from(date) == month,
+                goalSummary = goalSummary,
                 hasSteps = (daily?.steps ?: 0L) > 0L,
                 hasDistance = (daily?.distanceMeters ?: 0.0) > 0.0,
                 hasCalories = (daily?.activeCalories ?: 0.0) > 0.0,
                 hasHeart = (daily?.avgHeartRate ?: 0) > 0 || (daily?.restingHeartRate ?: 0) > 0,
-                hasSleep = daySleeps.any { it.totalMinutes > 0 },
+                hasSleep = hasSleep,
                 hasExercise = dayExercises.isNotEmpty(),
             )
         }
@@ -716,6 +832,19 @@ class StatsViewModel(
         _selectedDate.value = today
     }
 
+    /** Toggles habit completion for today or any past date directly from the main calendar. */
+    fun toggleHabitCheckIn(habitId: String, date: LocalDate) {
+        if (date.isAfter(LocalDate.now())) return
+        val isDone = latestCheckInStatusByKey[habitId to date.toString()] == HabitCheckIn.StatusDone
+        viewModelScope.launch {
+            if (isDone) {
+                habitRepo.clearStatus(habitId, date)
+            } else {
+                habitRepo.setStatus(habitId, date, HabitCheckIn.StatusDone)
+            }
+        }
+    }
+
     private data class StatsNavInputs(
         val range: StatsRange,
         val calendarMonth: YearMonth,
@@ -727,12 +856,18 @@ class StatsViewModel(
         val weekStartDay: DayOfWeek,
         val hideShortNightWalks: Boolean,
         val unitSystem: UnitSystem,
+        val dailyGoals: DailyGoals,
     )
 
     private data class ChartSource(
         val daily: List<DailyHealthSnapshot>,
         val sleeps: List<SleepSession>,
         val exercises: List<ExerciseSession>,
+    )
+
+    private data class HabitSource(
+        val habits: List<HabitDefinition>,
+        val checkIns: List<HabitCheckIn>,
     )
 
     private fun buildHistoryMonths(

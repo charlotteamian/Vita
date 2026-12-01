@@ -2,10 +2,13 @@ package com.vita.healthtracker.ui.screens.stats
 
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -31,6 +35,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
@@ -45,6 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -61,11 +69,18 @@ import androidx.compose.material3.AssistChipDefaults
 import com.vita.healthtracker.R
 import com.vita.healthtracker.data.local.entity.ExerciseSession
 import com.vita.healthtracker.data.prefs.UnitSystem
+import com.vita.healthtracker.domain.DayGoalSummary
+import com.vita.healthtracker.domain.DayHabitItem
 import com.vita.healthtracker.domain.ExerciseClassifier
+import com.vita.healthtracker.domain.RingMetric
 import com.vita.healthtracker.domain.healthSourceLabel
+import com.vita.healthtracker.ui.components.ActivityRings
+import com.vita.healthtracker.ui.components.HabitMicroBadge
 import com.vita.healthtracker.ui.components.RangeSelector
 import com.vita.healthtracker.ui.components.StatsRange
 import com.vita.healthtracker.ui.components.UnitFormatter
+import com.vita.healthtracker.ui.components.ringColorFor
+import com.vita.healthtracker.ui.theme.LocalVitaDarkTheme
 import com.vita.healthtracker.ui.theme.VitaActive
 import com.vita.healthtracker.ui.theme.VitaGradients
 import com.vita.healthtracker.ui.theme.VitaHeart
@@ -73,12 +88,14 @@ import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
 import com.vita.healthtracker.ui.theme.VitaPrimary
 import com.vita.healthtracker.ui.theme.VitaTertiary
 import com.vita.healthtracker.ui.vitaViewModel
+import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun StatsScreen(navController: NavController) {
@@ -117,6 +134,13 @@ fun StatsScreen(navController: NavController) {
             onJumpToToday = vm::jumpToToday,
             onJumpToMonth = vm::jumpToHistoryMonth,
             onOpenGarminData = { navController.navigate("garmin_day/$it") },
+            onOpenGoalsSettings = {
+                navController.navigate("settings?section=goals") { launchSingleTop = true }
+            },
+            onOpenManageHabits = {
+                navController.navigate("habit_detail") { launchSingleTop = true }
+            },
+            onToggleHabitCheckIn = vm::toggleHabitCheckIn,
         )
 
         RangeSelector(current = state.range, onSelect = vm::setRange)
@@ -277,101 +301,152 @@ private fun StatsCalendarCard(
     onJumpToToday: () -> Unit,
     onJumpToMonth: (YearMonth) -> Unit,
     onOpenGarminData: (LocalDate) -> Unit,
+    onOpenGoalsSettings: () -> Unit,
+    onOpenManageHabits: () -> Unit,
+    onToggleHabitCheckIn: (String, LocalDate) -> Unit,
 ) {
-    ChartCard(title = "数据日历", accentColor = MaterialTheme.colorScheme.onSurface) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    brush = VitaGradients.cardSurface,
+                    shape = MaterialTheme.shapes.medium,
+                )
+                .padding(horizontal = 12.dp, vertical = 16.dp),
         ) {
-            IconButton(onClick = onPreviousMonth) {
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "上个月")
-            }
             Text(
-                text = "${state.calendarMonth.year}年${state.calendarMonth.monthValue}月",
-                style = MaterialTheme.typography.titleMedium,
+                text = "数据日历",
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 0.dp).padding(bottom = 8.dp),
             )
-            // 回到今日 (#6)
-            val onToday = java.time.YearMonth.now() == state.calendarMonth &&
-                state.selectedDay?.date == java.time.LocalDate.now()
-            if (!onToday) {
-                AssistChip(
-                    onClick = onJumpToToday,
-                    label = { Text("今日") },
-                    leadingIcon = { Icon(Icons.Outlined.Today, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    colors = AssistChipDefaults.assistChipColors(labelColor = VitaPrimary, leadingIconContentColor = VitaPrimary),
-                )
-            }
-            IconButton(
-                onClick = onNextMonth,
-                enabled = state.calendarMonth.isBefore(java.time.YearMonth.now()),
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "下个月")
+                IconButton(onClick = onPreviousMonth) {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "上个月")
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "${state.calendarMonth.year}年${state.calendarMonth.monthValue}月",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    val summaryText = if (state.hasAnyHabits) {
+                        stringResource(
+                            R.string.stats_calendar_summary_both,
+                            state.monthRingSummary.fullClosedDays,
+                            state.monthRingSummary.habitFullDays,
+                        )
+                    } else {
+                        stringResource(
+                            R.string.stats_calendar_summary_rings_only,
+                            state.monthRingSummary.fullClosedDays,
+                        )
+                    }
+                    Text(
+                        text = summaryText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                // 回到今日 (#6)
+                val onToday = YearMonth.now() == state.calendarMonth &&
+                    state.selectedDay?.date == LocalDate.now()
+                if (!onToday) {
+                    AssistChip(
+                        onClick = onJumpToToday,
+                        label = { Text("今日") },
+                        leadingIcon = { Icon(Icons.Outlined.Today, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        colors = AssistChipDefaults.assistChipColors(labelColor = VitaPrimary, leadingIconContentColor = VitaPrimary),
+                    )
+                }
+                IconButton(
+                    onClick = onNextMonth,
+                    enabled = state.calendarMonth.isBefore(YearMonth.now()),
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "下个月")
+                }
             }
-        }
 
-        HistoryJumpStrip(
-            historyMonths = state.historyMonths,
-            currentMonth = state.calendarMonth,
-            onJumpToMonth = onJumpToMonth,
-            modifier = Modifier.padding(bottom = 10.dp),
-        )
-
-        CalendarLegend(modifier = Modifier.padding(bottom = 8.dp))
-
-        val weekdays = if (state.weekStartDay == DayOfWeek.SUNDAY) {
-            listOf(
-                stringResource(R.string.weekday_sun_short),
-                stringResource(R.string.weekday_mon_short),
-                stringResource(R.string.weekday_tue_short),
-                stringResource(R.string.weekday_wed_short),
-                stringResource(R.string.weekday_thu_short),
-                stringResource(R.string.weekday_fri_short),
-                stringResource(R.string.weekday_sat_short),
+            HistoryJumpStrip(
+                historyMonths = state.historyMonths,
+                currentMonth = state.calendarMonth,
+                onJumpToMonth = onJumpToMonth,
+                modifier = Modifier.padding(horizontal = 4.dp).padding(top = 6.dp, bottom = 10.dp),
             )
-        } else {
-            listOf(
-                stringResource(R.string.weekday_mon_short),
-                stringResource(R.string.weekday_tue_short),
-                stringResource(R.string.weekday_wed_short),
-                stringResource(R.string.weekday_thu_short),
-                stringResource(R.string.weekday_fri_short),
-                stringResource(R.string.weekday_sat_short),
-                stringResource(R.string.weekday_sun_short),
+
+            CalendarLegend(
+                state = state,
+                onOpenGoalsSettings = onOpenGoalsSettings,
+                modifier = Modifier.padding(horizontal = 4.dp).padding(bottom = 8.dp),
             )
-        }
-        Row(modifier = Modifier.fillMaxWidth()) {
-            weekdays.forEach {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.weight(1f),
+
+            val weekdays = if (state.weekStartDay == DayOfWeek.SUNDAY) {
+                listOf(
+                    stringResource(R.string.weekday_sun_short),
+                    stringResource(R.string.weekday_mon_short),
+                    stringResource(R.string.weekday_tue_short),
+                    stringResource(R.string.weekday_wed_short),
+                    stringResource(R.string.weekday_thu_short),
+                    stringResource(R.string.weekday_fri_short),
+                    stringResource(R.string.weekday_sat_short),
+                )
+            } else {
+                listOf(
+                    stringResource(R.string.weekday_mon_short),
+                    stringResource(R.string.weekday_tue_short),
+                    stringResource(R.string.weekday_wed_short),
+                    stringResource(R.string.weekday_thu_short),
+                    stringResource(R.string.weekday_fri_short),
+                    stringResource(R.string.weekday_sat_short),
+                    stringResource(R.string.weekday_sun_short),
                 )
             }
-        }
-
-        state.calendarDays.chunked(7).forEach { week ->
-            Row(modifier = Modifier.fillMaxWidth()) {
-                week.forEach { day ->
-                    CalendarDayCell(
-                        day = day,
-                        selected = state.selectedDay?.date == day.date,
-                        onClick = { onSelectDay(day.date) },
+            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                weekdays.forEach {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                         modifier = Modifier.weight(1f),
                     )
                 }
             }
-        }
 
-        SelectedDaySummary(
-            detail = state.selectedDay,
-            unitSystem = state.unitSystem,
-            onOpenGarminData = onOpenGarminData,
-            modifier = Modifier.padding(top = 12.dp),
-        )
+            state.calendarDays.chunked(7).forEach { week ->
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    week.forEach { day ->
+                        CalendarDayCell(
+                            day = day,
+                            selected = state.selectedDay?.date == day.date,
+                            onClick = { onSelectDay(day.date) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            SelectedDaySummary(
+                detail = state.selectedDay,
+                goalSummary = state.selectedDayGoalSummary,
+                habits = state.selectedDayHabits,
+                unitSystem = state.unitSystem,
+                onOpenGarminData = onOpenGarminData,
+                onOpenManageHabits = onOpenManageHabits,
+                onToggleHabitCheckIn = onToggleHabitCheckIn,
+                modifier = Modifier.padding(horizontal = 4.dp).padding(top = 12.dp),
+            )
+        }
     }
 }
 
@@ -444,18 +519,61 @@ private fun HistoryJumpStrip(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CalendarLegend(modifier: Modifier = Modifier) {
+private fun CalendarLegend(
+    state: StatsUiState,
+    onOpenGoalsSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isDark = LocalVitaDarkTheme.current
+    val goals = state.dailyGoals
+    val isDegraded = state.monthRingSummary.isPhoneOnlyDegraded
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        LegendItem("步", VitaPrimary)
-        LegendItem("距", Color(0xFF74D7D3))
-        LegendItem("卡", VitaActive)
-        LegendItem("心", VitaHeart)
-        LegendItem("睡", VitaTertiary)
-        LegendItem("动", VitaActive.copy(alpha = 0.75f))
+        FlowRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            if (goals.stepGoal > 0) {
+                LegendItem(
+                    label = stringResource(R.string.stats_calendar_legend_steps),
+                    color = ringColorFor(RingMetric.STEPS, isDark),
+                )
+            }
+            if (!isDegraded && goals.activeCalorieGoal > 0) {
+                LegendItem(
+                    label = stringResource(R.string.stats_calendar_legend_calories),
+                    color = ringColorFor(RingMetric.ACTIVE_CALORIES, isDark),
+                )
+            }
+            if (!isDegraded && goals.exerciseMinutesGoal > 0) {
+                LegendItem(
+                    label = stringResource(R.string.stats_calendar_legend_exercise),
+                    color = ringColorFor(RingMetric.EXERCISE_MINUTES, isDark),
+                )
+            }
+            if (state.hasAnyHabits) {
+                LegendItem(
+                    label = stringResource(R.string.stats_calendar_legend_habits),
+                    color = ringColorFor(RingMetric.HABITS, isDark),
+                )
+            }
+        }
+        Text(
+            text = stringResource(R.string.stats_calendar_goals_action),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onOpenGoalsSettings)
+                .padding(horizontal = 6.dp, vertical = 3.dp),
+        )
     }
 }
 
@@ -470,8 +588,8 @@ private fun LegendItem(label: String, color: Color) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = VitaOnSurfaceMuted,
-            modifier = Modifier.padding(start = 3.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp),
         )
     }
 }
@@ -483,63 +601,93 @@ private fun CalendarDayCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = LocalVitaDarkTheme.current
+    val summary = day.goalSummary
+    val cellShape = RoundedCornerShape(10.dp)
     val background = when {
-        selected -> VitaPrimary.copy(alpha = 0.16f)
-        day.hasAnyData -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f)
+        selected -> MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.18f else 0.12f)
+        day.inMonth && summary.allActiveRingsClosed ->
+            ringColorFor(RingMetric.STEPS, isDark).copy(alpha = if (isDark) 0.10f else 0.08f)
         else -> Color.Transparent
     }
+    val borderModifier = if (selected) {
+        Modifier.border(
+            width = 1.25.dp,
+            color = MaterialTheme.colorScheme.primary,
+            shape = cellShape,
+        )
+    } else {
+        Modifier
+    }
+    val cellAlpha = if (day.inMonth) 1f else 0.35f
+    val ringAlpha = when {
+        !day.inMonth -> 0.75f
+        !day.hasAnyData -> 0.50f
+        else -> 1f
+    }
+
     Column(
         modifier = modifier
-            .height(52.dp)
-            .padding(2.dp)
-            .background(background, RoundedCornerShape(8.dp))
+            .height(56.dp)
+            .padding(1.5.dp)
+            .alpha(cellAlpha)
+            .clip(cellShape)
+            .background(background, cellShape)
+            .then(borderModifier)
             .clickable(onClick = onClick)
-            .padding(vertical = 5.dp),
+            .padding(horizontal = 2.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            text = day.date.dayOfMonth.toString(),
-            style = MaterialTheme.typography.bodySmall,
-            color = when {
-                selected -> VitaPrimary
-                day.inMonth -> MaterialTheme.colorScheme.onSurface
-                else -> VitaOnSurfaceMuted.copy(alpha = 0.38f)
-            },
-            fontWeight = if (selected || day.hasAnyData) FontWeight.Bold else FontWeight.Normal,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            day.markerColors().take(4).forEach { color ->
-                Box(
-                    modifier = Modifier
-                        .size(5.dp)
-                        .background(color, CircleShape),
-                )
-            }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = day.date.dayOfMonth.toString(),
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                color = when {
+                    selected -> MaterialTheme.colorScheme.primary
+                    day.hasAnyData -> MaterialTheme.colorScheme.onSurface
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                },
+                fontWeight = if (selected || summary.allActiveRingsClosed) FontWeight.Bold else FontWeight.Medium,
+                modifier = Modifier.align(Alignment.Center),
+            )
+            HabitMicroBadge(
+                status = summary.habitBadgeStatus,
+                size = 6.dp,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 2.dp, top = 1.dp),
+            )
         }
+        ActivityRings(
+            rings = summary.rings,
+            size = 28.dp,
+            alpha = ringAlpha,
+        )
     }
 }
 
-private fun StatsCalendarDay.markerColors(): List<Color> = buildList {
-    if (hasSteps) add(VitaPrimary)
-    if (hasDistance) add(Color(0xFF74D7D3))
-    if (hasCalories) add(VitaActive)
-    if (hasHeart) add(VitaHeart)
-    if (hasSleep) add(VitaTertiary)
-    if (hasExercise) add(VitaActive.copy(alpha = 0.75f))
-}
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SelectedDaySummary(
     detail: StatsDayDetail?,
+    goalSummary: DayGoalSummary?,
+    habits: List<DayHabitItem>,
     unitSystem: UnitSystem,
     onOpenGarminData: (LocalDate) -> Unit,
+    onOpenManageHabits: () -> Unit,
+    onToggleHabitCheckIn: (String, LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (detail == null) return
+    val isDark = LocalVitaDarkTheme.current
+    val isFutureDate = detail.date.isAfter(LocalDate.now())
+    val intFormat = remember { NumberFormat.getIntegerInstance(Locale.getDefault()) }
+
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -550,21 +698,171 @@ private fun SelectedDaySummary(
                 text = detail.date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd")),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
             )
             AssistChip(
                 onClick = { onOpenGarminData(detail.date) },
                 label = { Text("当日全量") },
                 colors = AssistChipDefaults.assistChipColors(
-                    labelColor = VitaPrimary,
-                    leadingIconContentColor = VitaPrimary,
+                    labelColor = MaterialTheme.colorScheme.primary,
+                    leadingIconContentColor = MaterialTheme.colorScheme.primary,
                 ),
             )
         }
+
+        // ─── 1. Compact Daily Goal Progress Bars ────────────────
+        if (goalSummary != null) {
+            val hasGoalBars = goalSummary.stepGoal > 0 ||
+                goalSummary.activeCalorieGoal > 0 ||
+                goalSummary.exerciseMinutesGoal > 0
+            if (hasGoalBars) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.30f else 0.55f))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.stats_day_goals_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    if (goalSummary.stepGoal > 0) {
+                        val ratio = (goalSummary.steps.toFloat() / goalSummary.stepGoal.toFloat()).coerceAtLeast(0f)
+                        GoalProgressBarRow(
+                            label = stringResource(R.string.stats_day_goal_steps_label),
+                            valueText = stringResource(
+                                R.string.stats_day_goal_steps_progress,
+                                intFormat.format(goalSummary.steps),
+                                intFormat.format(goalSummary.stepGoal),
+                            ),
+                            ratio = ratio,
+                            color = ringColorFor(RingMetric.STEPS, isDark),
+                        )
+                    }
+                    if (goalSummary.activeCalorieGoal > 0) {
+                        val kcal = (goalSummary.activeCalories ?: 0.0).toInt()
+                        val ratio = ((goalSummary.activeCalories ?: 0.0) / goalSummary.activeCalorieGoal.toDouble())
+                            .toFloat()
+                            .coerceAtLeast(0f)
+                        GoalProgressBarRow(
+                            label = stringResource(R.string.stats_day_goal_calories_label),
+                            valueText = stringResource(
+                                R.string.stats_day_goal_calories_progress,
+                                kcal,
+                                goalSummary.activeCalorieGoal,
+                            ),
+                            ratio = ratio,
+                            color = ringColorFor(RingMetric.ACTIVE_CALORIES, isDark),
+                        )
+                    }
+                    if (goalSummary.exerciseMinutesGoal > 0) {
+                        val ratio = (goalSummary.exerciseMinutes.toFloat() / goalSummary.exerciseMinutesGoal.toFloat())
+                            .coerceAtLeast(0f)
+                        GoalProgressBarRow(
+                            label = stringResource(R.string.stats_day_goal_exercise_label),
+                            valueText = stringResource(
+                                R.string.stats_day_goal_exercise_progress,
+                                goalSummary.exerciseMinutes.toInt(),
+                                goalSummary.exerciseMinutesGoal,
+                            ),
+                            ratio = ratio,
+                            color = ringColorFor(RingMetric.EXERCISE_MINUTES, isDark),
+                        )
+                    }
+                }
+            }
+        }
+
+        // ─── 2. Merged Interactive Habit Check-in / Backfill ────
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.26f else 0.45f))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.stats_day_habits_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (goalSummary != null && goalSummary.habitsExpected > 0) {
+                    Text(
+                        text = stringResource(
+                            R.string.stats_day_habits_count,
+                            goalSummary.habitsCompleted,
+                            goalSummary.habitsExpected,
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ringColorFor(RingMetric.HABITS, isDark),
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = stringResource(R.string.stats_day_habits_manage),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onOpenManageHabits)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                )
+            }
+
+            if (habits.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.stats_day_habits_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                if (isFutureDate) {
+                    Text(
+                        text = stringResource(R.string.stats_day_habits_future_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    habits.forEach { item ->
+                        HabitCheckInPill(
+                            item = item,
+                            enabled = !isFutureDate,
+                            onClick = { onToggleHabitCheckIn(item.habitId, detail.date) },
+                        )
+                    }
+                }
+            }
+        }
+
+        // ─── 3. Physiological Metrics ───────────────────────────
         if (!detail.hasAnyData) {
-            Text("这天暂无数据", style = MaterialTheme.typography.bodySmall, color = VitaOnSurfaceMuted)
+            Text(
+                "这天暂无数据",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             return@Column
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
         val daily = detail.daily
         daily?.steps?.takeIf { it > 0 }?.let { DataLine("步数", "%,d 步".format(it), VitaPrimary) }
         daily?.distanceMeters?.takeIf { it > 0.0 }?.let { DataLine("距离", UnitFormatter.formatDistance(it, unitSystem), Color(0xFF74D7D3)) }
@@ -585,6 +883,122 @@ private fun SelectedDaySummary(
         daily?.avgRespiration?.takeIf { it > 0.0 }?.let { DataLine("呼吸率", "%.1f 次/分".format(it), VitaPrimary) }
         daily?.hrv?.takeIf { it > 0 }?.let { DataLine("HRV", "$it ms", VitaHeart) }
         daily?.weightKg?.takeIf { it > 0.0 }?.let { DataLine("体重", UnitFormatter.formatWeight(it, unitSystem), VitaPrimary) }
+    }
+}
+
+@Composable
+private fun GoalProgressBarRow(
+    label: String,
+    valueText: String,
+    ratio: Float,
+    color: Color,
+) {
+    val completed = ratio >= 1f
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .background(color, CircleShape),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (completed) color else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = if (completed) FontWeight.SemiBold else FontWeight.Normal,
+            )
+            if (completed) {
+                Icon(
+                    imageVector = Icons.Outlined.CheckCircle,
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+        }
+        LinearProgressIndicator(
+            progress = { ratio.coerceIn(0f, 1f) },
+            color = color,
+            trackColor = color.copy(alpha = 0.16f),
+            strokeCap = StrokeCap.Round,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(RoundedCornerShape(3.dp)),
+        )
+    }
+}
+
+@Composable
+private fun HabitCheckInPill(
+    item: DayHabitItem,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val isDark = LocalVitaDarkTheme.current
+    val accent = Color(item.colorHex)
+    val pillShape = RoundedCornerShape(20.dp)
+    val containerColor = when {
+        item.checked -> accent.copy(alpha = if (isDark) 0.24f else 0.18f)
+        else -> MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.55f else 0.85f)
+    }
+    val borderColor = when {
+        item.checked -> accent.copy(alpha = 0.75f)
+        else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+    }
+    val contentAlpha = if (enabled) 1f else 0.45f
+
+    Row(
+        modifier = Modifier
+            .alpha(contentAlpha)
+            .clip(pillShape)
+            .background(containerColor, pillShape)
+            .border(1.dp, borderColor, pillShape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (item.checked) {
+            Icon(
+                imageVector = Icons.Outlined.Check,
+                contentDescription = null,
+                tint = accent,
+                modifier = Modifier.size(15.dp),
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(accent.copy(alpha = 0.7f), CircleShape),
+            )
+        }
+        Text(
+            text = item.name,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (item.checked) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (item.isArchived) {
+            Text(
+                text = stringResource(R.string.stats_day_habits_archived_tag),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

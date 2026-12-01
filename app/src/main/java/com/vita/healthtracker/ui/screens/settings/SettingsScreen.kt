@@ -159,6 +159,7 @@ fun SettingsScreen(
     val snackbar = remember { SnackbarHostState() }
     val scrollState = rememberScrollState()
     val aiSectionRequester = remember { BringIntoViewRequester() }
+    val goalsSectionRequester = remember { BringIntoViewRequester() }
 
     var showTimePickerDialog by remember { mutableStateOf(false) }
     var editingGoal by remember { mutableStateOf<GoalEditTarget?>(null) }
@@ -179,8 +180,9 @@ fun SettingsScreen(
     }
 
     LaunchedEffect(initialSection) {
-        if (initialSection == "ai") {
-            aiSectionRequester.bringIntoView()
+        when (initialSection) {
+            "ai" -> aiSectionRequester.bringIntoView()
+            "goals" -> goalsSectionRequester.bringIntoView()
         }
     }
 
@@ -825,6 +827,7 @@ fun SettingsScreen(
 
             // ─── Daily Goals & Step Stride Card ─────────────────
             Card(
+                modifier = Modifier.bringIntoViewRequester(goalsSectionRequester),
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 shape = MaterialTheme.shapes.medium,
             ) {

@@ -132,4 +132,57 @@
     <string name="account_hc_guide_body">Android 生态的主流手表与运动 App 均支持写入系统级 Health Connect。你无需在此重复输入第三方账号密码：</string>
     <string name="account_hc_guide_step_1">1. 在对应品牌 App（如 Samsung Health、小米运动健康、Fitbit）的设置中开启「同步到 Health Connect」。</string>
     <string name="account_hc_guide_step_2">2. 返回 Vita 的「设置 → Health Connect」授予读取权限，即可自动汇总步数、心率、睡眠与运动记录。</string>
+
+    <!-- 统计页活动三环与习惯合并打卡 (StatsScreen) -->
+    <string name="stats_calendar_summary_both">本月全闭环 %1$d 天 · 打卡全勤 %2$d 天</string>
+    <string name="stats_calendar_summary_rings_only">本月全闭环 %1$d 天</string>
+    <string name="stats_calendar_legend_steps">步数</string>
+    <string name="stats_calendar_legend_calories">热量</string>
+    <string name="stats_calendar_legend_exercise">运动</string>
+    <string name="stats_calendar_legend_habits">习惯</string>
+    <string name="stats_calendar_goals_action">目标 ›</string>
+    <string name="stats_day_goals_title">每日目标进度</string>
+    <string name="stats_day_goal_steps_label">步数</string>
+    <string name="stats_day_goal_steps_progress">%1$s / %2$s 步</string>
+    <string name="stats_day_goal_calories_label">活跃消耗</string>
+    <string name="stats_day_goal_calories_progress">%1$d / %2$d kcal</string>
+    <string name="stats_day_goal_exercise_label">运动时长</string>
+    <string name="stats_day_goal_exercise_progress">%1$d / %2$d 分钟</string>
+    <string name="stats_day_habits_title">习惯打卡</string>
+    <string name="stats_day_habits_count">%1$d / %2$d</string>
+    <string name="stats_day_habits_manage">管理习惯 ›</string>
+    <string name="stats_day_habits_future_hint">未来日期不可打卡</string>
+    <string name="stats_day_habits_archived_tag">已归档</string>
+    <string name="stats_day_habits_empty">还没有习惯，点右侧「管理习惯」添加一个</string>
+
+    <!-- 习惯管理页 (HabitDetailScreen) -->
+    <string name="habit_detail_title">习惯管理</string>
+    <string name="habit_detail_back">返回</string>
+    <string name="habit_detail_manage">管理</string>
+    <string name="habit_detail_add">新增习惯</string>
+    <string name="habit_detail_backfill_tip">提示：历史日期补卡与每日完成总览已整合至「数据」页日历。</string>
+    <string name="habit_detail_streak_title">连续打卡</string>
+    <string name="habit_detail_current_streak_suffix">天当前连续</string>
+    <string name="habit_detail_longest_streak">最长 %1$d 天</string>
+    <string name="habit_detail_empty">还没有习惯，点右上角 + 添加一个。</string>
+    <string name="habit_detail_summary_title">习惯概览</string>
+    <string name="habit_detail_stat_current_streak">当前连续 %1$d 天</string>
+    <string name="habit_detail_stat_longest_streak">最长 %1$d 天</string>
+    <string name="habit_detail_stat_total_done">累计 %1$d 天</string>
+    <string name="habit_detail_recent_7_days">近 7 天</string>
+    <string name="habit_detail_archived_section">已归档习惯</string>
+    <string name="habit_detail_action_rename">改名</string>
+    <string name="habit_detail_action_archive">归档</string>
+    <string name="habit_detail_action_restore">恢复</string>
+    <string name="habit_detail_dialog_create_title">新增习惯</string>
+    <string name="habit_detail_dialog_name_label">习惯名称</string>
+    <string name="habit_detail_dialog_add">添加</string>
+    <string name="habit_detail_dialog_cancel">取消</string>
+    <string name="habit_detail_dialog_save">保存</string>
+    <string name="habit_detail_dialog_done">完成</string>
+    <string name="habit_detail_dialog_rename_title">修改习惯名称</string>
+    <string name="habit_detail_dialog_archive_title">归档习惯</string>
+    <string name="habit_detail_dialog_archive_body">确定归档「%1$s」吗？历史打卡记录会保留在日历中，你也可以随时恢复。</string>
+    <string name="habit_detail_dialog_manage_title">管理习惯</string>
+    <string name="habit_detail_dialog_manage_empty">还没有习惯。</string>
 </resources>

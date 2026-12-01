@@ -13,6 +13,9 @@ class HabitRepository(
     fun observeActiveHabits(): Flow<List<HabitDefinition>> =
         habitDao.observeActiveHabits()
 
+    fun observeAllHabits(): Flow<List<HabitDefinition>> =
+        habitDao.observeAllHabits()
+
     fun observeCheckIns(fromDate: LocalDate, toDate: LocalDate): Flow<List<HabitCheckIn>> =
         habitDao.observeCheckIns(fromDate.toString(), toDate.toString())
 
@@ -46,6 +49,10 @@ class HabitRepository(
 
     suspend fun archiveHabit(habitId: String) {
         habitDao.archiveHabit(habitId)
+    }
+
+    suspend fun restoreHabit(habitId: String) {
+        habitDao.restoreHabit(habitId)
     }
 
     suspend fun renameHabit(habitId: String, name: String) {

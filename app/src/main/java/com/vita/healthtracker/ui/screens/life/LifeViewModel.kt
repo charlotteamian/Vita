@@ -47,6 +47,7 @@ data class LifeUiState(
     val customMoods: List<Mood> = emptyList(),
     val weather: Map<String, WeatherEntry> = emptyMap(),
     val habits: List<HabitDefinition> = emptyList(),
+    val archivedHabits: List<HabitDefinition> = emptyList(),
     val habitCheckIns: List<HabitCheckIn> = emptyList(),
     val habitCurrentStreakDays: Int = 0,
     val habitLongestStreakDays: Int = 0,
@@ -122,17 +123,20 @@ class LifeViewModel(
         }
         combine(
             base,
-            habitRepo.observeActiveHabits(),
+            habitRepo.observeAllHabits(),
             habitRepo.observeCheckIns(today.minusDays(364), MAX_DATE),
-        ) { baseState, habits, checkIns ->
-            val currentStreak = habits.maxOfOrNull { habit ->
+        ) { baseState, allHabits, checkIns ->
+            val activeHabits = allHabits.filterNot { it.isArchived }
+            val archivedHabits = allHabits.filter { it.isArchived }
+            val currentStreak = activeHabits.maxOfOrNull { habit ->
                 HabitStreakCalculator.currentStreak(checkIns, today, habit.id)
             } ?: 0
-            val longestStreak = habits.maxOfOrNull { habit ->
+            val longestStreak = activeHabits.maxOfOrNull { habit ->
                 HabitStreakCalculator.longestStreak(checkIns, habit.id)
             } ?: 0
             baseState.copy(
-                habits = habits,
+                habits = activeHabits,
+                archivedHabits = archivedHabits,
                 habitCheckIns = checkIns,
                 habitCurrentStreakDays = currentStreak,
                 habitLongestStreakDays = longestStreak,
@@ -347,6 +351,12 @@ class LifeViewModel(
     fun archiveHabit(habitId: String) {
         viewModelScope.launch {
             habitRepo.archiveHabit(habitId)
+        }
+    }
+
+    fun restoreHabit(habitId: String) {
+        viewModelScope.launch {
+            habitRepo.restoreHabit(habitId)
         }
     }
 

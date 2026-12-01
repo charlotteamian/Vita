@@ -41,6 +41,7 @@ class VitaViewModelFactory(private val container: AppContainer) : ViewModelProvi
             StatsViewModel(
                 container.healthRepository,
                 container.settingsPreferences,
+                container.habitRepository,
             ) as T
         modelClass.isAssignableFrom(TrendsViewModel::class.java) ->
             TrendsViewModel(
