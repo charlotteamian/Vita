@@ -6,6 +6,20 @@
 
 ---
 
+## [0.3.1] - 2026-12-02
+
+浅色模式可读性优化、设置页分级收纳与新手引导体验改进。
+
+### Changed
+- **设置页分类收纳**：将原单页长列表重构为「数据与同步」「个性化与功能」「数据管理与关于」三大分组共 8 个二级设置页，并移除隐私防截屏说明中的底层技术术语。
+- **新手引导与数据源说明精简**：优化首次启动引导排版与字号间距，消除标题孤字折行；统一全应用与文档的数据源描述，仅保留实际支持的 Garmin 直连同步、Android Health Connect、Apple 健康导出包导入与手机内置计步器。
+- **文档与界面预览升级**：精简中英文 `README`，移除冗余表格与未渲染代码块，新增四大核心页面真机脱敏预览图。
+
+### Fixed
+- **浅色模式对比度与配色修复**：引入语义化深浅色适配调色板（`VitaColors`），修复生理期预测卡片、情绪轨迹圆点与天气标签、今日状态评分及异常提醒卡片在浅色模式下文字发虚或硬编码深色底的问题，并修正「记此刻」按钮重复加号显示。
+
+---
+
 ## [0.3.0] - 2026-12-02
 
 面向公开开源与通用用户体验的全面重构、安全加固与活动圆环日历升级。
@@ -59,7 +73,8 @@
 - **初始版本发布**：基于 Kotlin、Jetpack Compose、Room 与 Android Health Connect 搭建纯本地健康追踪应用。
 - 支持今日健康总览、日/周/月/年统计图表、手动生理周期记录与预测、SAF JSON 备份导入导出以及后台定时同步。
 
-[Unreleased]: https://github.com/charlotteamian/Vita/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/charlotteamian/Vita/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/charlotteamian/Vita/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/charlotteamian/Vita/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/charlotteamian/Vita/releases/tag/v0.2.0
 [0.1.0]: https://github.com/charlotteamian/Vita/releases/tag/v0.1.0
