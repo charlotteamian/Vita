@@ -1,9 +1,11 @@
 package com.vita.healthtracker.ui.screens.settings
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -13,7 +15,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -31,14 +33,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.DirectionsWalk
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.HealthAndSafety
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Policy
@@ -78,6 +80,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -88,6 +91,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -96,18 +101,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -127,6 +135,7 @@ import com.vita.healthtracker.data.prefs.UnitSystem
 import com.vita.healthtracker.domain.HomeMetric
 import com.vita.healthtracker.ui.navigation.ROUTE_HELP
 import com.vita.healthtracker.ui.navigation.ROUTE_PRIVACY_LEGAL
+import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
 import com.vita.healthtracker.ui.vitaViewModel
 import java.time.DayOfWeek
@@ -135,6 +144,17 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+private enum class SettingsCategory(@StringRes val titleRes: Int) {
+    DATA_SOURCES(R.string.settings_menu_data_sources_title),
+    AI(R.string.settings_ai_title),
+    GENERAL(R.string.settings_general_title),
+    GOALS_AND_HOME(R.string.settings_menu_goals_home_title),
+    REMINDERS(R.string.settings_reminder_title),
+    FEATURES_PRIVACY(R.string.settings_features_privacy_title),
+    BACKUP_AND_DATA(R.string.settings_menu_backup_reset_title),
+    ABOUT_UPDATE(R.string.settings_menu_about_update_title),
+}
+
 private enum class GoalEditTarget {
     STEPS,
     ACTIVE_CALORIES,
@@ -142,10 +162,15 @@ private enum class GoalEditTarget {
     STRIDE_LENGTH,
 }
 
+private fun initialCategoryFor(section: String?): SettingsCategory? = when (section) {
+    "ai" -> SettingsCategory.AI
+    "goals" -> SettingsCategory.GOALS_AND_HOME
+    else -> null
+}
+
 @OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalLayoutApi::class,
-    ExperimentalFoundationApi::class,
 )
 @Composable
 fun SettingsScreen(
@@ -157,15 +182,20 @@ fun SettingsScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbar = remember { SnackbarHostState() }
-    val scrollState = rememberScrollState()
-    val aiSectionRequester = remember { BringIntoViewRequester() }
-    val goalsSectionRequester = remember { BringIntoViewRequester() }
 
+    var activeCategory by rememberSaveable(initialSection) {
+        mutableStateOf(initialCategoryFor(initialSection))
+    }
     var showTimePickerDialog by remember { mutableStateOf(false) }
     var editingGoal by remember { mutableStateOf<GoalEditTarget?>(null) }
     var showExportDialog by remember { mutableStateOf(false) }
     var pendingExportPassphrase by remember { mutableStateOf<String?>(null) }
     var showClearAllDialog by remember { mutableStateOf(false) }
+
+    val deepLinked = initialSection != null
+    BackHandler(enabled = activeCategory != null && !deepLinked) {
+        activeCategory = null
+    }
 
     // Refresh Health Connect & Phone Step Sensor status whenever returning from system settings.
     DisposableEffect(lifecycleOwner) {
@@ -177,13 +207,6 @@ fun SettingsScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-
-    LaunchedEffect(initialSection) {
-        when (initialSection) {
-            "ai" -> aiSectionRequester.bringIntoView()
-            "goals" -> goalsSectionRequester.bringIntoView()
-        }
     }
 
     val permLauncher = rememberLauncherForActivityResult(
@@ -245,1016 +268,175 @@ fun SettingsScreen(
         snackbar.showSnackbar(resolved)
     }
 
-    val scheme = MaterialTheme.colorScheme
+    val currentCategory = activeCategory
+    val topBarTitle = stringResource(currentCategory?.titleRes ?: R.string.nav_settings)
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = topBarTitle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(
+                        onClick = {
+                            if (currentCategory != null && !deepLinked) {
+                                activeCategory = null
+                            } else {
+                                navController.popBackStack()
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = stringResource(R.string.settings_back),
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+            )
+        },
+        snackbarHost = {
+            SnackbarHost(hostState = snackbar) { data -> Snackbar(snackbarData = data) }
+        },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { innerPadding ->
+        val categoryScroll = rememberScrollState()
+        LaunchedEffect(currentCategory) {
+            categoryScroll.scrollTo(0)
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(innerPadding)
+                .verticalScroll(categoryScroll)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // ─── Onboarding & Help Center Entry ─────────────────
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.clickable {
-                    navController.navigate(ROUTE_HELP) { launchSingleTop = true }
-                },
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(VitaGradients.primaryAccent, MaterialTheme.shapes.medium)
-                        .padding(20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.HelpOutline,
-                        contentDescription = null,
-                        tint = scheme.primary,
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 12.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.settings_help_entry_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = scheme.onSurface,
-                        )
-                        Text(
-                            stringResource(R.string.settings_help_entry_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = scheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                    Icon(
-                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = scheme.onSurfaceVariant,
-                    )
-                }
-            }
+            when (currentCategory) {
+                null -> SettingsHubContent(
+                    state = state,
+                    onSelectCategory = { activeCategory = it },
+                    onOpenAccounts = { navController.navigate("account_auth") { launchSingleTop = true } },
+                    onOpenHelp = { navController.navigate(ROUTE_HELP) { launchSingleTop = true } },
+                    onOpenPrivacyLegal = { navController.navigate(ROUTE_PRIVACY_LEGAL) { launchSingleTop = true } },
+                )
 
-            // ─── Health Connect Card ────────────────────────────
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
-                        .padding(20.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StatusDot(connected = state.availability == HealthConnectManager.Availability.Installed)
-                        Icon(
-                            Icons.Outlined.HealthAndSafety,
-                            contentDescription = null,
-                            tint = scheme.primary,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                        Text(
-                            stringResource(R.string.settings_health_connect),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = scheme.onSurface,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    val statusText = when (state.availability) {
-                        HealthConnectManager.Availability.Installed -> stringResource(
-                            R.string.settings_hc_status_available,
-                            state.grantedCount,
-                            state.totalPermissions,
-                        )
-                        HealthConnectManager.Availability.NotInstalled ->
-                            stringResource(R.string.settings_hc_status_not_installed)
-                        HealthConnectManager.Availability.ProviderUpdateRequired ->
-                            stringResource(R.string.settings_hc_status_update_required)
-                        HealthConnectManager.Availability.NotSupported ->
-                            stringResource(R.string.settings_hc_status_not_supported)
-                    }
-                    Text(
-                        statusText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                    when (state.availability) {
-                        HealthConnectManager.Availability.Installed -> {
-                            val fullyGranted = state.grantedCount >= state.totalPermissions && state.totalPermissions > 0
-                            Button(
-                                onClick = {
-                                    val perms = vm.healthConnect.allPermissions(
-                                        includeMenstruation = state.cycleTrackingEnabled,
-                                    )
-                                    runCatching { permLauncher.launch(perms) }
-                                        .onFailure { vm.showResMessage(R.string.settings_hc_open_failed) }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 16.dp),
-                            ) {
-                                Text(
-                                    stringResource(
-                                        if (fullyGranted) R.string.settings_hc_manage_permissions
-                                        else R.string.settings_grant_permissions
-                                    )
-                                )
-                            }
-                        }
-                        HealthConnectManager.Availability.NotInstalled,
-                        HealthConnectManager.Availability.ProviderUpdateRequired -> {
-                            Button(
-                                onClick = {
-                                    runCatching { context.startActivity(vm.installHealthConnect()) }
-                                        .onFailure { vm.showResMessage(R.string.settings_store_open_failed) }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 16.dp),
-                            ) { Text(stringResource(R.string.settings_install_hc)) }
-                        }
-                        HealthConnectManager.Availability.NotSupported -> Unit
-                    }
-                }
-            }
-
-            // ─── Account Sync Entry ─────────────────────────────
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.clickable {
-                    navController.navigate("account_auth") { launchSingleTop = true }
-                },
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
-                        .padding(20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = scheme.primary)
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(start = 12.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.settings_account_auth_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = scheme.onSurface,
-                        )
-                        Text(
-                            stringResource(R.string.settings_account_auth_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = scheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
-                    Icon(
-                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = scheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            // ─── Phone Step Sensor Card (Contextual Permission) ─
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
-                        .padding(20.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        StatusDot(connected = state.phoneStepSensorRunning)
-                        Icon(
-                            Icons.AutoMirrored.Outlined.DirectionsWalk,
-                            contentDescription = null,
-                            tint = scheme.primary,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                        Text(
-                            stringResource(R.string.settings_phone_sensor_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = scheme.onSurface,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    val phoneStatus = when {
-                        !state.phoneStepSensorAvailable -> stringResource(R.string.settings_phone_sensor_unavailable)
-                        state.phoneStepSensorRunning -> stringResource(R.string.settings_phone_sensor_running)
-                        else -> stringResource(R.string.settings_phone_sensor_ready)
-                    }
-                    Text(
-                        phoneStatus,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                    Text(
-                        stringResource(R.string.settings_phone_sensor_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                    Column(
-                        modifier = Modifier
-                            .padding(top = 16.dp)
-                            .fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Button(
-                            onClick = {
-                                if (state.phoneStepSensorRunning) {
-                                    vm.stopPhoneStepSensor()
-                                } else {
-                                    val needsPerm = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                                        ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.ACTIVITY_RECOGNITION,
-                                        ) != PackageManager.PERMISSION_GRANTED
-                                    if (needsPerm) {
-                                        activityRecPermLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
-                                    } else {
-                                        vm.startPhoneStepSensor()
-                                    }
-                                }
-                            },
-                            enabled = state.phoneStepSensorAvailable,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                stringResource(
-                                    if (state.phoneStepSensorRunning) R.string.settings_phone_sensor_disable
-                                    else R.string.settings_phone_sensor_enable
-                                )
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(vm.systemPermissionSettingsIntent(context.packageName))
-                                }.onFailure { vm.showResMessage(R.string.settings_sys_perm_open_failed) }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(stringResource(R.string.settings_system_permissions))
-                        }
-                    }
-                }
-            }
-
-            // ─── AI Direct API (BYOK) Card ──────────────────────
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.bringIntoViewRequester(aiSectionRequester),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
-                        .padding(20.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = scheme.primary)
-                        Text(
-                            stringResource(R.string.settings_ai_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = scheme.onSurface,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    Text(
-                        stringResource(R.string.settings_ai_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
-                    )
-
-                    val preset = AiApiPresets.byId(state.aiApiPreset)
-                    var apiKey by remember(state.aiApiPreset, state.aiApiKey) { mutableStateOf(state.aiApiKey) }
-                    var apiModel by remember(state.aiApiPreset, state.aiApiModel) { mutableStateOf(state.aiApiModel) }
-                    var apiBase by remember(state.aiApiPreset, state.aiApiBaseUrl) { mutableStateOf(state.aiApiBaseUrl) }
-                    var keyVisible by remember(state.aiApiPreset) { mutableStateOf(false) }
-
-                    val trimmedBase = apiBase.trim()
-                    val baseUrlInvalid = trimmedBase.isNotEmpty() &&
-                        !DirectApiInsightProvider.isValidHttpsBaseUrl(trimmedBase)
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        AiApiPresets.ALL.forEach { item ->
-                            FilterChip(
-                                selected = state.aiApiPreset == item.id,
-                                onClick = { vm.setAiApiPreset(item.id) },
-                                label = { Text(presetDisplayLabel(item)) },
-                            )
-                        }
-                    }
-
-                    Column(
-                        modifier = Modifier.padding(top = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        OutlinedTextField(
-                            value = apiKey,
-                            onValueChange = { apiKey = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            visualTransformation = if (keyVisible) {
-                                VisualTransformation.None
+                SettingsCategory.DATA_SOURCES -> DataSourcesSection(
+                    state = state,
+                    vm = vm,
+                    onLaunchHcPermissions = {
+                        val perms = vm.healthConnect.allPermissions(includeMenstruation = state.cycleTrackingEnabled)
+                        runCatching { permLauncher.launch(perms) }
+                            .onFailure { vm.showResMessage(R.string.settings_hc_open_failed) }
+                    },
+                    onTogglePhoneSensor = {
+                        if (state.phoneStepSensorRunning) {
+                            vm.stopPhoneStepSensor()
+                        } else {
+                            val needsPerm = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.ACTIVITY_RECOGNITION,
+                                ) != PackageManager.PERMISSION_GRANTED
+                            if (needsPerm) {
+                                activityRecPermLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
                             } else {
-                                PasswordVisualTransformation()
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password,
-                                autoCorrectEnabled = false,
-                            ),
-                            label = { Text(stringResource(R.string.settings_ai_key_label)) },
-                            placeholder = {
-                                Text(
-                                    stringResource(R.string.settings_ai_key_placeholder, presetDisplayLabel(preset)),
-                                    color = scheme.onSurfaceVariant,
-                                )
-                            },
-                            trailingIcon = {
-                                IconButton(onClick = { keyVisible = !keyVisible }) {
-                                    Icon(
-                                        imageVector = if (keyVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                                        contentDescription = stringResource(
-                                            if (keyVisible) R.string.settings_hide_secret else R.string.settings_show_secret
-                                        ),
-                                    )
-                                }
-                            },
-                        )
-
-                        OutlinedTextField(
-                            value = apiModel,
-                            onValueChange = { apiModel = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            label = { Text(stringResource(R.string.settings_ai_model_label)) },
-                            placeholder = {
-                                Text(
-                                    if (preset.defaultModel.isNotEmpty()) {
-                                        stringResource(R.string.settings_ai_model_default, preset.defaultModel)
-                                    } else {
-                                        stringResource(R.string.settings_ai_model_custom_hint)
-                                    },
-                                    color = scheme.onSurfaceVariant,
-                                )
-                            },
-                        )
-
-                        OutlinedTextField(
-                            value = apiBase,
-                            onValueChange = { apiBase = it },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            isError = baseUrlInvalid,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Uri,
-                                autoCorrectEnabled = false,
-                            ),
-                            label = { Text(stringResource(R.string.settings_ai_base_url_label)) },
-                            placeholder = {
-                                Text(
-                                    if (preset.baseUrl.isNotEmpty()) {
-                                        stringResource(R.string.settings_ai_base_url_default, preset.baseUrl)
-                                    } else {
-                                        "https://api.example.com/v1"
-                                    },
-                                    color = scheme.onSurfaceVariant,
-                                )
-                            },
-                            supportingText = {
-                                Text(
-                                    stringResource(
-                                        if (baseUrlInvalid) R.string.settings_ai_https_error
-                                        else R.string.settings_ai_https_hint
-                                    ),
-                                    color = if (baseUrlInvalid) scheme.error else scheme.onSurfaceVariant,
-                                )
-                            },
-                        )
-
-                        val dirty = apiBase.trim() != state.aiApiBaseUrl ||
-                            apiKey.trim() != state.aiApiKey ||
-                            apiModel.trim() != state.aiApiModel
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
-                                onClick = { vm.saveAiApiConfig(state.aiApiPreset, apiBase, apiKey, apiModel) },
-                                enabled = dirty && !baseUrlInvalid,
-                                modifier = Modifier.weight(1f),
-                            ) { Text(stringResource(R.string.settings_ai_save)) }
-                            OutlinedButton(
-                                onClick = { vm.saveAndTestAiApi(state.aiApiPreset, apiBase, apiKey, apiModel) },
-                                enabled = !state.aiApiTesting && !baseUrlInvalid,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(
-                                    stringResource(
-                                        if (state.aiApiTesting) R.string.settings_ai_testing
-                                        else R.string.settings_ai_test
-                                    )
-                                )
+                                vm.startPhoneStepSensor()
                             }
                         }
+                    },
+                    onOpenSystemPermissions = {
+                        runCatching {
+                            context.startActivity(vm.systemPermissionSettingsIntent(context.packageName))
+                        }.onFailure { vm.showResMessage(R.string.settings_sys_perm_open_failed) }
+                    },
+                )
 
-                        state.aiApiTestResult?.let { result ->
-                            Text(
-                                text = result,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (state.aiApiTestSuccess) scheme.primary else scheme.error,
-                            )
-                        }
-                    }
-                }
-            }
+                SettingsCategory.AI -> AiDirectApiCard(state = state, vm = vm)
 
-            // ─── Appearance & General Preferences Card ──────────
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
-                        .padding(20.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Tune, contentDescription = null, tint = scheme.primary)
-                        Text(
-                            stringResource(R.string.settings_general_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = scheme.onSurface,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
+                SettingsCategory.GENERAL -> GeneralPreferencesCard(
+                    state = state,
+                    vm = vm,
+                    onRequestWeatherPermission = {
+                        val granted = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.ACCESS_COARSE_LOCATION,
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (granted) vm.setWeatherAutoEnabled(true)
+                        else locationPermLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                    },
+                )
 
-                    // Theme Mode
-                    Text(
-                        stringResource(R.string.settings_theme_title),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = scheme.onSurface,
-                        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+                SettingsCategory.GOALS_AND_HOME -> {
+                    DailyGoalsCard(
+                        state = state,
+                        onEditGoal = { editingGoal = it },
                     )
-                    val themeOptions = listOf(
-                        ThemeMode.DARK to R.string.settings_theme_dark,
-                        ThemeMode.LIGHT to R.string.settings_theme_light,
-                        ThemeMode.SYSTEM to R.string.settings_theme_system,
-                    )
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        themeOptions.forEachIndexed { index, (mode, labelRes) ->
-                            SegmentedButton(
-                                selected = state.themeMode == mode,
-                                onClick = { vm.setThemeMode(mode) },
-                                shape = SegmentedButtonDefaults.itemShape(index = index, count = themeOptions.size),
-                            ) { Text(stringResource(labelRes), maxLines = 1) }
-                        }
-                    }
-
-                    // Unit System
-                    Text(
-                        stringResource(R.string.settings_unit_title),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = scheme.onSurface,
-                        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
-                    )
-                    val unitOptions = listOf(
-                        UnitSystem.METRIC to R.string.settings_unit_metric,
-                        UnitSystem.IMPERIAL to R.string.settings_unit_imperial,
-                    )
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        unitOptions.forEachIndexed { index, (unit, labelRes) ->
-                            SegmentedButton(
-                                selected = state.unitSystem == unit,
-                                onClick = { vm.setUnitSystem(unit) },
-                                shape = SegmentedButtonDefaults.itemShape(index = index, count = unitOptions.size),
-                            ) { Text(stringResource(labelRes), maxLines = 1) }
-                        }
-                    }
-
-                    // Week Start Day
-                    Text(
-                        stringResource(R.string.settings_week_start_title),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = scheme.onSurface,
-                        modifier = Modifier.padding(top = 16.dp),
-                    )
-                    Text(
-                        stringResource(R.string.settings_week_start_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
-                    )
-                    val weekOptions = listOf(
-                        DayOfWeek.MONDAY to R.string.settings_week_monday,
-                        DayOfWeek.SUNDAY to R.string.settings_week_sunday,
-                    )
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        weekOptions.forEachIndexed { index, (day, labelRes) ->
-                            SegmentedButton(
-                                selected = state.weekStartDay == day,
-                                onClick = { vm.setWeekStartDay(day) },
-                                shape = SegmentedButtonDefaults.itemShape(index = index, count = weekOptions.size),
-                            ) { Text(stringResource(labelRes)) }
-                        }
-                    }
-
-                    // Auto Weather
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Outlined.Cloud, contentDescription = null, tint = scheme.primary)
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 10.dp),
-                        ) {
-                            Text(
-                                stringResource(R.string.settings_weather_title),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = scheme.onSurface,
-                            )
-                            Text(
-                                stringResource(R.string.settings_weather_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = state.weatherAutoEnabled,
-                            onCheckedChange = { checked ->
-                                if (!checked) {
-                                    vm.setWeatherAutoEnabled(false)
-                                } else {
-                                    val granted = ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.ACCESS_COARSE_LOCATION,
-                                    ) == PackageManager.PERMISSION_GRANTED
-                                    if (granted) vm.setWeatherAutoEnabled(true)
-                                    else locationPermLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-
-            // ─── Daily Goals & Step Stride Card ─────────────────
-            Card(
-                modifier = Modifier.bringIntoViewRequester(goalsSectionRequester),
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Flag, contentDescription = null, tint = scheme.primary)
-                        Text(
-                            stringResource(R.string.settings_goals_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = scheme.onSurface,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    Text(
-                        stringResource(R.string.settings_goals_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 6.dp),
-                    )
-                    GoalValueRow(
-                        label = stringResource(R.string.settings_goal_steps),
-                        valueText = stringResource(R.string.settings_goal_steps_value, state.dailyStepGoal),
-                        onClick = { editingGoal = GoalEditTarget.STEPS },
-                    )
-                    HorizontalDivider(color = scheme.outline.copy(alpha = 0.35f))
-                    GoalValueRow(
-                        label = stringResource(R.string.settings_goal_calories),
-                        valueText = stringResource(R.string.settings_goal_calories_value, state.dailyActiveCalorieGoal),
-                        onClick = { editingGoal = GoalEditTarget.ACTIVE_CALORIES },
-                    )
-                    HorizontalDivider(color = scheme.outline.copy(alpha = 0.35f))
-                    GoalValueRow(
-                        label = stringResource(R.string.settings_goal_exercise_minutes),
-                        valueText = stringResource(R.string.settings_goal_minutes_value, state.dailyExerciseMinutesGoal),
-                        onClick = { editingGoal = GoalEditTarget.EXERCISE_MINUTES },
-                    )
-                    HorizontalDivider(color = scheme.outline.copy(alpha = 0.35f))
-                    GoalValueRow(
-                        label = stringResource(R.string.settings_goal_stride),
-                        valueText = stringResource(
-                            R.string.settings_goal_stride_value,
-                            String.format(Locale.US, "%.2f", state.strideLengthMeters),
-                        ),
-                        onClick = { editingGoal = GoalEditTarget.STRIDE_LENGTH },
+                    HomeMetricsCard(
+                        enabledKeys = state.homeMetrics,
+                        onToggleMetric = vm::setHomeMetricEnabled,
                     )
                 }
-            }
 
-            // ─── Feature Preferences & Privacy Card ─────────────
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Shield, contentDescription = null, tint = scheme.primary)
-                        Text(
-                            stringResource(R.string.settings_features_privacy_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = scheme.onSurface,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    PreferenceSwitchRow(
-                        title = stringResource(R.string.settings_cycle_tracking_title),
-                        subtitle = stringResource(R.string.settings_cycle_tracking_subtitle),
-                        checked = state.cycleTrackingEnabled,
-                        onCheckedChange = vm::setCycleTrackingEnabled,
-                    )
-                    HorizontalDivider(color = scheme.outline.copy(alpha = 0.35f))
-                    PreferenceSwitchRow(
-                        title = stringResource(R.string.settings_hide_night_walks_title),
-                        subtitle = stringResource(R.string.settings_hide_night_walks_subtitle),
-                        checked = state.hideShortNightWalks,
-                        onCheckedChange = vm::setHideShortNightWalks,
-                    )
-                    HorizontalDivider(color = scheme.outline.copy(alpha = 0.35f))
-                    PreferenceSwitchRow(
-                        title = stringResource(R.string.settings_privacy_screen_title),
-                        subtitle = stringResource(R.string.settings_privacy_screen_subtitle),
-                        checked = state.privacyScreenEnabled,
-                        onCheckedChange = vm::setPrivacyScreenEnabled,
-                    )
-                }
-            }
+                SettingsCategory.REMINDERS -> RemindersCard(
+                    state = state,
+                    onToggleReminder = { checked ->
+                        if (!checked) {
+                            vm.setReminderEnabled(false)
+                        } else {
+                            val needNotifPerm = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.POST_NOTIFICATIONS,
+                                ) != PackageManager.PERMISSION_GRANTED
+                            if (needNotifPerm) notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            else vm.setReminderEnabled(true)
+                        }
+                    },
+                    onRemoveTime = vm::removeReminderTime,
+                    onAddTime = { showTimePickerDialog = true },
+                )
 
-            // ─── Mood Check-in Reminders Card (Custom TimePicker) ──
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
-                        .padding(20.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Notifications, contentDescription = null, tint = scheme.primary)
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 10.dp),
-                        ) {
-                            Text(
-                                stringResource(R.string.settings_reminder_title),
-                                style = MaterialTheme.typography.titleLarge,
-                                color = scheme.onSurface,
-                            )
-                            Text(
-                                stringResource(R.string.settings_reminder_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSurfaceVariant,
-                            )
-                        }
-                        Switch(
-                            checked = state.reminderEnabled,
-                            onCheckedChange = { checked ->
-                                if (!checked) {
-                                    vm.setReminderEnabled(false)
-                                } else {
-                                    val needNotifPerm = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                        ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.POST_NOTIFICATIONS,
-                                        ) != PackageManager.PERMISSION_GRANTED
-                                    if (needNotifPerm) notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    else vm.setReminderEnabled(true)
-                                }
-                            },
-                        )
-                    }
-                    Text(
-                        stringResource(R.string.settings_reminder_times_label),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = scheme.onSurface,
-                        modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        state.reminderTimes.forEach { time ->
-                            InputChip(
-                                selected = state.reminderEnabled,
-                                enabled = state.reminderEnabled,
-                                onClick = { vm.removeReminderTime(time) },
-                                label = {
-                                    Text(SettingsPreferences.formatTime(time), maxLines = 1)
-                                },
-                                trailingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Close,
-                                        contentDescription = stringResource(R.string.settings_reminder_remove),
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                },
-                            )
-                        }
-                        AssistChip(
-                            onClick = { showTimePickerDialog = true },
-                            enabled = state.reminderEnabled,
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Add,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
+                SettingsCategory.FEATURES_PRIVACY -> FeaturesAndPrivacyCard(state = state, vm = vm)
+
+                SettingsCategory.BACKUP_AND_DATA -> {
+                    LocalBackupCard(
+                        busy = state.busy,
+                        onExport = { showExportDialog = true },
+                        onImport = {
+                            importLauncher.launch(
+                                arrayOf(
+                                    "application/json",
+                                    "text/plain",
+                                    "application/octet-stream",
                                 )
-                            },
-                            label = { Text(stringResource(R.string.settings_reminder_add_time)) },
-                        )
-                    }
-                }
-            }
-
-            // ─── Home Dashboard Metrics Card ────────────────────
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
-                        .padding(20.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.ViewAgenda, contentDescription = null, tint = scheme.primary)
-                        Text(
-                            stringResource(R.string.settings_home_metrics_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = scheme.onSurface,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    Text(
-                        stringResource(R.string.settings_home_metrics_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-                    )
-                    HomeMetric.ORDERED.forEach { metric ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                stringResource(homeMetricLabelRes(metric)),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = scheme.onSurface,
-                                modifier = Modifier.weight(1f),
                             )
-                            Switch(
-                                checked = metric.key in state.homeMetrics,
-                                onCheckedChange = { vm.setHomeMetricEnabled(metric.key, it) },
-                            )
-                        }
-                    }
-                }
-            }
-
-            // ─── Local Backup Card (Encrypted & Plaintext JSON) ─
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
-                        .padding(20.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Lock, contentDescription = null, tint = scheme.tertiary)
-                        Text(
-                            stringResource(R.string.settings_backup_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = scheme.onSurface,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    Text(
-                        stringResource(R.string.settings_backup_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
+                        },
                     )
-                    Column(
-                        modifier = Modifier
-                            .padding(top = 16.dp)
-                            .fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Button(
-                            onClick = { showExportDialog = true },
-                            enabled = !state.busy,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(Icons.Outlined.CloudUpload, contentDescription = null)
-                            Text(
-                                stringResource(R.string.settings_backup_export),
-                                modifier = Modifier.padding(start = 6.dp),
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                importLauncher.launch(
-                                    arrayOf(
-                                        "application/json",
-                                        "text/plain",
-                                        "application/octet-stream",
-                                    )
-                                )
-                            },
-                            enabled = !state.busy,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Icon(Icons.Outlined.CloudDownload, contentDescription = null)
-                            Text(
-                                stringResource(R.string.settings_backup_import),
-                                modifier = Modifier.padding(start = 6.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            AppUpdateCard(vm)
-
-            // ─── About & Privacy/Legal Card ─────────────────────
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
-                        .padding(20.dp),
-                ) {
-                    Text(
-                        stringResource(R.string.settings_about),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = scheme.onSurface,
-                    )
-                    Text(
-                        stringResource(R.string.settings_about_body, BuildConfig.VERSION_NAME),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                    HorizontalDivider(
-                        color = scheme.outline.copy(alpha = 0.45f),
-                        modifier = Modifier.padding(vertical = 14.dp),
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                navController.navigate(ROUTE_PRIVACY_LEGAL) { launchSingleTop = true }
-                            }
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Policy,
-                            contentDescription = null,
-                            tint = scheme.primary,
-                        )
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 12.dp),
-                        ) {
-                            Text(
-                                stringResource(R.string.settings_privacy_legal_title),
-                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                                color = scheme.onSurface,
-                            )
-                            Text(
-                                stringResource(R.string.settings_privacy_legal_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = scheme.onSurfaceVariant,
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = scheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            // ─── Danger Zone: One-Click Clear All Data ──────────
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                shape = MaterialTheme.shapes.medium,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
-                        .border(
-                            width = 1.dp,
-                            color = scheme.error.copy(alpha = 0.45f),
-                            shape = MaterialTheme.shapes.medium,
-                        )
-                        .padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Outlined.DeleteForever,
-                            contentDescription = null,
-                            tint = scheme.error,
-                        )
-                        Text(
-                            stringResource(R.string.settings_danger_zone_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = scheme.error,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
-                    }
-                    Text(
-                        stringResource(R.string.settings_clear_all_data_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    OutlinedButton(
-                        onClick = { showClearAllDialog = true },
+                    DangerZoneCard(
                         enabled = !state.busy && !state.clearingAllData,
-                        border = BorderStroke(1.dp, scheme.error),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.error),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Icon(Icons.Outlined.DeleteForever, contentDescription = null)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.settings_clear_all_data))
-                    }
+                        onRequestClear = { showClearAllDialog = true },
+                    )
+                }
+
+                SettingsCategory.ABOUT_UPDATE -> {
+                    AppUpdateCard(vm)
+                    AboutVitaCard(
+                        onOpenPrivacyLegal = {
+                            navController.navigate(ROUTE_PRIVACY_LEGAL) { launchSingleTop = true }
+                        },
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
         }
-
-        SnackbarHost(
-            hostState = snackbar,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(16.dp),
-        ) { data -> Snackbar(snackbarData = data) }
     }
 
     // ─── Dialogs ────────────────────────────────────────────────
@@ -1326,6 +508,1169 @@ fun SettingsScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun SettingsHubContent(
+    state: SettingsUiState,
+    onSelectCategory: (SettingsCategory) -> Unit,
+    onOpenAccounts: () -> Unit,
+    onOpenHelp: () -> Unit,
+    onOpenPrivacyLegal: () -> Unit,
+) {
+    val sensorLabel = stringResource(
+        if (state.phoneStepSensorRunning) R.string.settings_sensor_state_on else R.string.settings_sensor_state_off
+    )
+    val dataSourceSummary = if (state.availability == HealthConnectManager.Availability.Installed) {
+        stringResource(
+            R.string.settings_menu_data_sources_summary_hc_on,
+            state.grantedCount,
+            state.totalPermissions,
+            sensorLabel,
+        )
+    } else {
+        stringResource(R.string.settings_menu_data_sources_summary_other, sensorLabel)
+    }
+
+    val preset = AiApiPresets.byId(state.aiApiPreset)
+    val aiSummary = if (state.aiApiKey.isNotBlank()) {
+        stringResource(R.string.settings_menu_ai_summary_configured, presetDisplayLabel(preset))
+    } else {
+        stringResource(R.string.settings_menu_ai_summary_unconfigured)
+    }
+
+    val themeText = stringResource(
+        when (state.themeMode) {
+            ThemeMode.DARK -> R.string.settings_theme_dark
+            ThemeMode.LIGHT -> R.string.settings_theme_light
+            ThemeMode.SYSTEM -> R.string.settings_theme_system
+        }
+    )
+    val unitText = stringResource(
+        when (state.unitSystem) {
+            UnitSystem.METRIC -> R.string.settings_unit_metric
+            UnitSystem.IMPERIAL -> R.string.settings_unit_imperial
+        }
+    )
+    val generalSummary = stringResource(R.string.settings_menu_general_summary, themeText, unitText)
+    val goalsHomeSummary = stringResource(
+        R.string.settings_menu_goals_home_summary,
+        state.dailyStepGoal,
+        state.homeMetrics.size,
+    )
+    val reminderSummary = if (state.reminderEnabled) {
+        val timesText = state.reminderTimes.joinToString(" / ") { SettingsPreferences.formatTime(it) }
+        stringResource(R.string.settings_menu_reminder_on, timesText)
+    } else {
+        stringResource(R.string.settings_menu_reminder_off)
+    }
+    val cycleStateText = stringResource(
+        if (state.cycleTrackingEnabled) R.string.settings_state_on else R.string.settings_state_off
+    )
+    val privacyScreenText = stringResource(
+        if (state.privacyScreenEnabled) R.string.settings_state_on else R.string.settings_state_off
+    )
+    val featuresSummary = stringResource(
+        R.string.settings_menu_features_summary,
+        cycleStateText,
+        privacyScreenText,
+    )
+
+    SettingsSectionHeader(stringResource(R.string.settings_group_data_sync))
+    SettingsMenuGroupCard {
+        SettingsMenuRow(
+            icon = Icons.Outlined.HealthAndSafety,
+            title = stringResource(R.string.settings_menu_data_sources_title),
+            subtitle = dataSourceSummary,
+            onClick = { onSelectCategory(SettingsCategory.DATA_SOURCES) },
+        )
+        MenuRowDivider()
+        SettingsMenuRow(
+            icon = Icons.Outlined.AccountCircle,
+            title = stringResource(R.string.settings_account_auth_title),
+            subtitle = stringResource(R.string.settings_account_auth_subtitle),
+            onClick = onOpenAccounts,
+        )
+        MenuRowDivider()
+        SettingsMenuRow(
+            icon = Icons.Outlined.AutoAwesome,
+            title = stringResource(R.string.settings_ai_title),
+            subtitle = aiSummary,
+            onClick = { onSelectCategory(SettingsCategory.AI) },
+        )
+    }
+
+    SettingsSectionHeader(stringResource(R.string.settings_group_personalize))
+    SettingsMenuGroupCard {
+        SettingsMenuRow(
+            icon = Icons.Outlined.Tune,
+            title = stringResource(R.string.settings_general_title),
+            subtitle = generalSummary,
+            onClick = { onSelectCategory(SettingsCategory.GENERAL) },
+        )
+        MenuRowDivider()
+        SettingsMenuRow(
+            icon = Icons.Outlined.Flag,
+            title = stringResource(R.string.settings_menu_goals_home_title),
+            subtitle = goalsHomeSummary,
+            onClick = { onSelectCategory(SettingsCategory.GOALS_AND_HOME) },
+        )
+        MenuRowDivider()
+        SettingsMenuRow(
+            icon = Icons.Outlined.Notifications,
+            title = stringResource(R.string.settings_reminder_title),
+            subtitle = reminderSummary,
+            onClick = { onSelectCategory(SettingsCategory.REMINDERS) },
+        )
+        MenuRowDivider()
+        SettingsMenuRow(
+            icon = Icons.Outlined.Shield,
+            title = stringResource(R.string.settings_features_privacy_title),
+            subtitle = featuresSummary,
+            onClick = { onSelectCategory(SettingsCategory.FEATURES_PRIVACY) },
+        )
+    }
+
+    SettingsSectionHeader(stringResource(R.string.settings_group_data_about))
+    SettingsMenuGroupCard {
+        SettingsMenuRow(
+            icon = Icons.Outlined.Lock,
+            title = stringResource(R.string.settings_menu_backup_reset_title),
+            subtitle = stringResource(R.string.settings_menu_backup_reset_summary),
+            iconTint = VitaColors.tertiary,
+            onClick = { onSelectCategory(SettingsCategory.BACKUP_AND_DATA) },
+        )
+        MenuRowDivider()
+        SettingsMenuRow(
+            icon = Icons.AutoMirrored.Outlined.HelpOutline,
+            title = stringResource(R.string.settings_help_entry_title),
+            subtitle = stringResource(R.string.settings_help_entry_subtitle),
+            onClick = onOpenHelp,
+        )
+        MenuRowDivider()
+        SettingsMenuRow(
+            icon = Icons.Outlined.Policy,
+            title = stringResource(R.string.settings_privacy_legal_title),
+            subtitle = stringResource(R.string.settings_privacy_legal_subtitle),
+            onClick = onOpenPrivacyLegal,
+        )
+        MenuRowDivider()
+        SettingsMenuRow(
+            icon = Icons.Outlined.Info,
+            title = stringResource(R.string.settings_menu_about_update_title),
+            subtitle = stringResource(R.string.settings_menu_about_update_summary, BuildConfig.VERSION_NAME),
+            onClick = { onSelectCategory(SettingsCategory.ABOUT_UPDATE) },
+        )
+    }
+}
+
+@Composable
+private fun SettingsSectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+    )
+}
+
+@Composable
+private fun SettingsMenuGroupCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun MenuRowDivider() {
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.30f),
+        modifier = Modifier.padding(horizontal = 16.dp),
+    )
+}
+
+@Composable
+private fun SettingsMenuRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(iconTint.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Icon(
+            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            contentDescription = null,
+            tint = scheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun DataSourcesSection(
+    state: SettingsUiState,
+    vm: SettingsViewModel,
+    onLaunchHcPermissions: () -> Unit,
+    onTogglePhoneSensor: () -> Unit,
+    onOpenSystemPermissions: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+
+    // Health Connect Card
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
+                .padding(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusDot(connected = state.availability == HealthConnectManager.Availability.Installed)
+                Icon(
+                    Icons.Outlined.HealthAndSafety,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+                Text(
+                    stringResource(R.string.settings_health_connect),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = scheme.onSurface,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            val statusText = when (state.availability) {
+                HealthConnectManager.Availability.Installed -> stringResource(
+                    R.string.settings_hc_status_available,
+                    state.grantedCount,
+                    state.totalPermissions,
+                )
+                HealthConnectManager.Availability.NotInstalled ->
+                    stringResource(R.string.settings_hc_status_not_installed)
+                HealthConnectManager.Availability.ProviderUpdateRequired ->
+                    stringResource(R.string.settings_hc_status_update_required)
+                HealthConnectManager.Availability.NotSupported ->
+                    stringResource(R.string.settings_hc_status_not_supported)
+            }
+            Text(
+                statusText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            when (state.availability) {
+                HealthConnectManager.Availability.Installed -> {
+                    val fullyGranted = state.grantedCount >= state.totalPermissions && state.totalPermissions > 0
+                    Button(
+                        onClick = onLaunchHcPermissions,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 16.dp),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (fullyGranted) R.string.settings_hc_manage_permissions
+                                else R.string.settings_grant_permissions
+                            )
+                        )
+                    }
+                }
+                HealthConnectManager.Availability.NotInstalled,
+                HealthConnectManager.Availability.ProviderUpdateRequired -> {
+                    Button(
+                        onClick = {
+                            runCatching { context.startActivity(vm.installHealthConnect()) }
+                                .onFailure { vm.showResMessage(R.string.settings_store_open_failed) }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 16.dp),
+                    ) { Text(stringResource(R.string.settings_install_hc)) }
+                }
+                HealthConnectManager.Availability.NotSupported -> Unit
+            }
+        }
+    }
+
+    // Phone Step Sensor Card
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
+                .padding(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                StatusDot(connected = state.phoneStepSensorRunning)
+                Icon(
+                    Icons.AutoMirrored.Outlined.DirectionsWalk,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+                Text(
+                    stringResource(R.string.settings_phone_sensor_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = scheme.onSurface,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            val phoneStatus = when {
+                !state.phoneStepSensorAvailable -> stringResource(R.string.settings_phone_sensor_unavailable)
+                state.phoneStepSensorRunning -> stringResource(R.string.settings_phone_sensor_running)
+                else -> stringResource(R.string.settings_phone_sensor_ready)
+            }
+            Text(
+                phoneStatus,
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Text(
+                stringResource(R.string.settings_phone_sensor_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Column(
+                modifier = Modifier
+                    .padding(top = 16.dp)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = onTogglePhoneSensor,
+                    enabled = state.phoneStepSensorAvailable,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        stringResource(
+                            if (state.phoneStepSensorRunning) R.string.settings_phone_sensor_disable
+                            else R.string.settings_phone_sensor_enable
+                        )
+                    )
+                }
+                OutlinedButton(
+                    onClick = onOpenSystemPermissions,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.settings_system_permissions))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiDirectApiCard(
+    state: SettingsUiState,
+    vm: SettingsViewModel,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
+                .padding(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.AutoAwesome, contentDescription = null, tint = scheme.primary)
+                Text(
+                    stringResource(R.string.settings_ai_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = scheme.onSurface,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            Text(
+                stringResource(R.string.settings_ai_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
+            )
+
+            val preset = AiApiPresets.byId(state.aiApiPreset)
+            var apiKey by remember(state.aiApiPreset, state.aiApiKey) { mutableStateOf(state.aiApiKey) }
+            var apiModel by remember(state.aiApiPreset, state.aiApiModel) { mutableStateOf(state.aiApiModel) }
+            var apiBase by remember(state.aiApiPreset, state.aiApiBaseUrl) { mutableStateOf(state.aiApiBaseUrl) }
+            var keyVisible by remember(state.aiApiPreset) { mutableStateOf(false) }
+
+            val trimmedBase = apiBase.trim()
+            val baseUrlInvalid = trimmedBase.isNotEmpty() &&
+                !DirectApiInsightProvider.isValidHttpsBaseUrl(trimmedBase)
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AiApiPresets.ALL.forEach { item ->
+                    FilterChip(
+                        selected = state.aiApiPreset == item.id,
+                        onClick = { vm.setAiApiPreset(item.id) },
+                        label = { Text(presetDisplayLabel(item)) },
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.padding(top = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = apiKey,
+                    onValueChange = { apiKey = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    visualTransformation = if (keyVisible) {
+                        VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        autoCorrectEnabled = false,
+                    ),
+                    label = { Text(stringResource(R.string.settings_ai_key_label)) },
+                    placeholder = {
+                        Text(
+                            stringResource(R.string.settings_ai_key_placeholder, presetDisplayLabel(preset)),
+                            color = scheme.onSurfaceVariant,
+                        )
+                    },
+                    trailingIcon = {
+                        IconButton(onClick = { keyVisible = !keyVisible }) {
+                            Icon(
+                                imageVector = if (keyVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                contentDescription = stringResource(
+                                    if (keyVisible) R.string.settings_hide_secret else R.string.settings_show_secret
+                                ),
+                            )
+                        }
+                    },
+                )
+
+                OutlinedTextField(
+                    value = apiModel,
+                    onValueChange = { apiModel = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.settings_ai_model_label)) },
+                    placeholder = {
+                        Text(
+                            if (preset.defaultModel.isNotEmpty()) {
+                                stringResource(R.string.settings_ai_model_default, preset.defaultModel)
+                            } else {
+                                stringResource(R.string.settings_ai_model_custom_hint)
+                            },
+                            color = scheme.onSurfaceVariant,
+                        )
+                    },
+                )
+
+                OutlinedTextField(
+                    value = apiBase,
+                    onValueChange = { apiBase = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    isError = baseUrlInvalid,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Uri,
+                        autoCorrectEnabled = false,
+                    ),
+                    label = { Text(stringResource(R.string.settings_ai_base_url_label)) },
+                    placeholder = {
+                        Text(
+                            if (preset.baseUrl.isNotEmpty()) {
+                                stringResource(R.string.settings_ai_base_url_default, preset.baseUrl)
+                            } else {
+                                "https://api.example.com/v1"
+                            },
+                            color = scheme.onSurfaceVariant,
+                        )
+                    },
+                    supportingText = {
+                        Text(
+                            stringResource(
+                                if (baseUrlInvalid) R.string.settings_ai_https_error
+                                else R.string.settings_ai_https_hint
+                            ),
+                            color = if (baseUrlInvalid) scheme.error else scheme.onSurfaceVariant,
+                        )
+                    },
+                )
+
+                val dirty = apiBase.trim() != state.aiApiBaseUrl ||
+                    apiKey.trim() != state.aiApiKey ||
+                    apiModel.trim() != state.aiApiModel
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { vm.saveAiApiConfig(state.aiApiPreset, apiBase, apiKey, apiModel) },
+                        enabled = dirty && !baseUrlInvalid,
+                        modifier = Modifier.weight(1f),
+                    ) { Text(stringResource(R.string.settings_ai_save)) }
+                    OutlinedButton(
+                        onClick = { vm.saveAndTestAiApi(state.aiApiPreset, apiBase, apiKey, apiModel) },
+                        enabled = !state.aiApiTesting && !baseUrlInvalid,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (state.aiApiTesting) R.string.settings_ai_testing
+                                else R.string.settings_ai_test
+                            )
+                        )
+                    }
+                }
+
+                state.aiApiTestResult?.let { result ->
+                    Text(
+                        text = result,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (state.aiApiTestSuccess) scheme.primary else scheme.error,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GeneralPreferencesCard(
+    state: SettingsUiState,
+    vm: SettingsViewModel,
+    onRequestWeatherPermission: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
+                .padding(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Tune, contentDescription = null, tint = scheme.primary)
+                Text(
+                    stringResource(R.string.settings_general_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = scheme.onSurface,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+
+            // Theme Mode
+            Text(
+                stringResource(R.string.settings_theme_title),
+                style = MaterialTheme.typography.bodyLarge,
+                color = scheme.onSurface,
+                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+            )
+            val themeOptions = listOf(
+                ThemeMode.DARK to R.string.settings_theme_dark,
+                ThemeMode.LIGHT to R.string.settings_theme_light,
+                ThemeMode.SYSTEM to R.string.settings_theme_system,
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                themeOptions.forEachIndexed { index, (mode, labelRes) ->
+                    SegmentedButton(
+                        selected = state.themeMode == mode,
+                        onClick = { vm.setThemeMode(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = themeOptions.size),
+                    ) { Text(stringResource(labelRes), maxLines = 1) }
+                }
+            }
+
+            // Unit System
+            Text(
+                stringResource(R.string.settings_unit_title),
+                style = MaterialTheme.typography.bodyLarge,
+                color = scheme.onSurface,
+                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+            )
+            val unitOptions = listOf(
+                UnitSystem.METRIC to R.string.settings_unit_metric,
+                UnitSystem.IMPERIAL to R.string.settings_unit_imperial,
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                unitOptions.forEachIndexed { index, (unit, labelRes) ->
+                    SegmentedButton(
+                        selected = state.unitSystem == unit,
+                        onClick = { vm.setUnitSystem(unit) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = unitOptions.size),
+                    ) { Text(stringResource(labelRes), maxLines = 1) }
+                }
+            }
+
+            // Week Start Day
+            Text(
+                stringResource(R.string.settings_week_start_title),
+                style = MaterialTheme.typography.bodyLarge,
+                color = scheme.onSurface,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            Text(
+                stringResource(R.string.settings_week_start_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+            )
+            val weekOptions = listOf(
+                DayOfWeek.MONDAY to R.string.settings_week_monday,
+                DayOfWeek.SUNDAY to R.string.settings_week_sunday,
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                weekOptions.forEachIndexed { index, (day, labelRes) ->
+                    SegmentedButton(
+                        selected = state.weekStartDay == day,
+                        onClick = { vm.setWeekStartDay(day) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = weekOptions.size),
+                    ) { Text(stringResource(labelRes)) }
+                }
+            }
+
+            // Auto Weather
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Cloud, contentDescription = null, tint = scheme.primary)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 10.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_weather_title),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = scheme.onSurface,
+                    )
+                    Text(
+                        stringResource(R.string.settings_weather_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = state.weatherAutoEnabled,
+                    onCheckedChange = { checked ->
+                        if (!checked) {
+                            vm.setWeatherAutoEnabled(false)
+                        } else {
+                            onRequestWeatherPermission()
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DailyGoalsCard(
+    state: SettingsUiState,
+    onEditGoal: (GoalEditTarget) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Flag, contentDescription = null, tint = scheme.primary)
+                Text(
+                    stringResource(R.string.settings_goals_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = scheme.onSurface,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            Text(
+                stringResource(R.string.settings_goals_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+            GoalValueRow(
+                label = stringResource(R.string.settings_goal_steps),
+                valueText = stringResource(R.string.settings_goal_steps_value, state.dailyStepGoal),
+                onClick = { onEditGoal(GoalEditTarget.STEPS) },
+            )
+            HorizontalDivider(color = scheme.outline.copy(alpha = 0.35f))
+            GoalValueRow(
+                label = stringResource(R.string.settings_goal_calories),
+                valueText = stringResource(R.string.settings_goal_calories_value, state.dailyActiveCalorieGoal),
+                onClick = { onEditGoal(GoalEditTarget.ACTIVE_CALORIES) },
+            )
+            HorizontalDivider(color = scheme.outline.copy(alpha = 0.35f))
+            GoalValueRow(
+                label = stringResource(R.string.settings_goal_exercise_minutes),
+                valueText = stringResource(R.string.settings_goal_minutes_value, state.dailyExerciseMinutesGoal),
+                onClick = { onEditGoal(GoalEditTarget.EXERCISE_MINUTES) },
+            )
+            HorizontalDivider(color = scheme.outline.copy(alpha = 0.35f))
+            GoalValueRow(
+                label = stringResource(R.string.settings_goal_stride),
+                valueText = stringResource(
+                    R.string.settings_goal_stride_value,
+                    String.format(Locale.US, "%.2f", state.strideLengthMeters),
+                ),
+                onClick = { onEditGoal(GoalEditTarget.STRIDE_LENGTH) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeMetricsCard(
+    enabledKeys: Set<String>,
+    onToggleMetric: (String, Boolean) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
+                .padding(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.ViewAgenda, contentDescription = null, tint = scheme.primary)
+                Text(
+                    stringResource(R.string.settings_home_metrics_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = scheme.onSurface,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            Text(
+                stringResource(R.string.settings_home_metrics_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+            )
+            HomeMetric.ORDERED.forEach { metric ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(homeMetricLabelRes(metric)),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = scheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = metric.key in enabledKeys,
+                        onCheckedChange = { onToggleMetric(metric.key, it) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RemindersCard(
+    state: SettingsUiState,
+    onToggleReminder: (Boolean) -> Unit,
+    onRemoveTime: (LocalTime) -> Unit,
+    onAddTime: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
+                .padding(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Notifications, contentDescription = null, tint = scheme.primary)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 10.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_reminder_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = scheme.onSurface,
+                    )
+                    Text(
+                        stringResource(R.string.settings_reminder_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = state.reminderEnabled,
+                    onCheckedChange = onToggleReminder,
+                )
+            }
+            Text(
+                stringResource(R.string.settings_reminder_times_label),
+                style = MaterialTheme.typography.bodyLarge,
+                color = scheme.onSurface,
+                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                state.reminderTimes.forEach { time ->
+                    InputChip(
+                        selected = state.reminderEnabled,
+                        enabled = state.reminderEnabled,
+                        onClick = { onRemoveTime(time) },
+                        label = {
+                            Text(SettingsPreferences.formatTime(time), maxLines = 1)
+                        },
+                        trailingIcon = {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = stringResource(R.string.settings_reminder_remove),
+                                modifier = Modifier.size(16.dp),
+                            )
+                        },
+                    )
+                }
+                AssistChip(
+                    onClick = onAddTime,
+                    enabled = state.reminderEnabled,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    },
+                    label = { Text(stringResource(R.string.settings_reminder_add_time)) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeaturesAndPrivacyCard(
+    state: SettingsUiState,
+    vm: SettingsViewModel,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Shield, contentDescription = null, tint = scheme.primary)
+                Text(
+                    stringResource(R.string.settings_features_privacy_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = scheme.onSurface,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            PreferenceSwitchRow(
+                title = stringResource(R.string.settings_cycle_tracking_title),
+                subtitle = stringResource(R.string.settings_cycle_tracking_subtitle),
+                checked = state.cycleTrackingEnabled,
+                onCheckedChange = vm::setCycleTrackingEnabled,
+            )
+            HorizontalDivider(color = scheme.outline.copy(alpha = 0.35f))
+            PreferenceSwitchRow(
+                title = stringResource(R.string.settings_hide_night_walks_title),
+                subtitle = stringResource(R.string.settings_hide_night_walks_subtitle),
+                checked = state.hideShortNightWalks,
+                onCheckedChange = vm::setHideShortNightWalks,
+            )
+            HorizontalDivider(color = scheme.outline.copy(alpha = 0.35f))
+            PreferenceSwitchRow(
+                title = stringResource(R.string.settings_privacy_screen_title),
+                subtitle = stringResource(R.string.settings_privacy_screen_subtitle),
+                checked = state.privacyScreenEnabled,
+                onCheckedChange = vm::setPrivacyScreenEnabled,
+            )
+        }
+    }
+}
+
+@Composable
+private fun LocalBackupCard(
+    busy: Boolean,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
+                .padding(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Lock, contentDescription = null, tint = scheme.tertiary)
+                Text(
+                    stringResource(R.string.settings_backup_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = scheme.onSurface,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            Text(
+                stringResource(R.string.settings_backup_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Column(
+                modifier = Modifier
+                    .padding(top = 16.dp)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(
+                    onClick = onExport,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Outlined.CloudUpload, contentDescription = null)
+                    Text(
+                        stringResource(R.string.settings_backup_export),
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
+                OutlinedButton(
+                    onClick = onImport,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Outlined.CloudDownload, contentDescription = null)
+                    Text(
+                        stringResource(R.string.settings_backup_import),
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DangerZoneCard(
+    enabled: Boolean,
+    onRequestClear: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
+                .border(
+                    width = 1.dp,
+                    color = scheme.error.copy(alpha = 0.45f),
+                    shape = MaterialTheme.shapes.medium,
+                )
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.DeleteForever,
+                    contentDescription = null,
+                    tint = scheme.error,
+                )
+                Text(
+                    stringResource(R.string.settings_danger_zone_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = scheme.error,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+            Text(
+                stringResource(R.string.settings_clear_all_data_subtitle),
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+            )
+            OutlinedButton(
+                onClick = onRequestClear,
+                enabled = enabled,
+                border = BorderStroke(1.dp, scheme.error),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = scheme.error),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Outlined.DeleteForever, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(stringResource(R.string.settings_clear_all_data))
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutVitaCard(onOpenPrivacyLegal: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(VitaGradients.cardSurface, MaterialTheme.shapes.medium)
+                .padding(20.dp),
+        ) {
+            Text(
+                stringResource(R.string.settings_about),
+                style = MaterialTheme.typography.titleLarge,
+                color = scheme.onSurface,
+            )
+            Text(
+                stringResource(R.string.settings_about_body, BuildConfig.VERSION_NAME),
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            HorizontalDivider(
+                color = scheme.outline.copy(alpha = 0.45f),
+                modifier = Modifier.padding(vertical = 14.dp),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onOpenPrivacyLegal)
+                    .padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Policy,
+                    contentDescription = null,
+                    tint = scheme.primary,
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.settings_privacy_legal_title),
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                        color = scheme.onSurface,
+                    )
+                    Text(
+                        stringResource(R.string.settings_privacy_legal_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = scheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

@@ -49,9 +49,8 @@ import com.vita.healthtracker.data.ai.AiInsightItem
 import com.vita.healthtracker.data.ai.AiInsightManager
 import com.vita.healthtracker.data.prefs.SettingsPreferences
 import com.vita.healthtracker.ui.components.AiConsentDialog
-import com.vita.healthtracker.ui.theme.VitaActive
+import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaPrimary
 import com.vita.healthtracker.ui.vitaViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -239,7 +238,7 @@ private fun AiInsightCard(
     onAnalyze: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    TrendCard(title = stringResource(R.string.trends_card_title), accentColor = VitaActive) {
+    TrendCard(title = stringResource(R.string.trends_card_title), accentColor = VitaColors.active) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val running = status is AiInsightManager.Status.Running
 
@@ -263,8 +262,8 @@ private fun AiInsightCard(
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = VitaActive.copy(alpha = 0.22f),
-                            selectedLabelColor = VitaActive,
+                            selectedContainerColor = VitaColors.active.copy(alpha = 0.22f),
+                            selectedLabelColor = VitaColors.active,
                         ),
                     )
                 }
@@ -281,14 +280,14 @@ private fun AiInsightCard(
                         enabled = false,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
-                            disabledContainerColor = VitaActive.copy(alpha = 0.25f),
+                            disabledContainerColor = VitaColors.active.copy(alpha = 0.25f),
                             disabledContentColor = MaterialTheme.colorScheme.onSurface,
                         ),
                     ) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
-                            color = VitaActive,
+                            color = VitaColors.active,
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
@@ -306,8 +305,8 @@ private fun AiInsightCard(
                     onClick = onAnalyze,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = VitaActive.copy(alpha = 0.9f),
-                        contentColor = Color(0xFF1A1205),
+                        containerColor = VitaColors.active.copy(alpha = 0.92f),
+                        contentColor = VitaColors.buttonOnActive,
                     ),
                 ) {
                     Text(
@@ -355,20 +354,20 @@ private fun AiInsightCard(
                 InsightSection(
                     title = stringResource(R.string.trends_section_recent_patterns),
                     items = insight.recentPatterns,
-                    accentColor = VitaActive,
+                    accentColor = VitaColors.active,
                 )
                 if (insight.longTermFindings.isEmpty() && insight.recentPatterns.isEmpty()) {
                     InsightSection(
                         title = stringResource(R.string.trends_section_findings),
                         items = insight.findings,
-                        accentColor = VitaActive,
+                        accentColor = VitaColors.active,
                     )
                 }
                 if (insight.actions.isNotEmpty()) {
                     Text(
                         text = stringResource(R.string.trends_section_actions),
                         style = MaterialTheme.typography.labelLarge,
-                        color = VitaActive,
+                        color = VitaColors.active,
                     )
                     insight.actions.forEach { item ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -389,7 +388,7 @@ private fun AiInsightCard(
                     InsightSection(
                         title = stringResource(R.string.trends_section_long_term),
                         items = insight.longTermFindings,
-                        accentColor = VitaPrimary,
+                        accentColor = VitaColors.primary,
                     )
                 }
                 insight.watch.forEach { line ->

@@ -50,9 +50,8 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.navigation.NavBackStackEntry
 import com.vita.healthtracker.R
 import com.vita.healthtracker.data.local.entity.BodyBatterySample
+import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaPrimary
-import com.vita.healthtracker.ui.theme.VitaTertiary
 import com.vita.healthtracker.ui.vitaViewModel
 import java.time.Instant
 import java.time.LocalDate
@@ -115,8 +114,8 @@ fun BodyBatteryDetailScreen(onBack: () -> Unit) {
                         label = { Text("今日") },
                         leadingIcon = { Icon(Icons.Outlined.Today, contentDescription = null) },
                         colors = AssistChipDefaults.assistChipColors(
-                            labelColor = VitaPrimary,
-                            leadingIconContentColor = VitaPrimary,
+                            labelColor = VitaColors.primary,
+                            leadingIconContentColor = VitaColors.primary,
                         ),
                     )
                 }
@@ -152,13 +151,13 @@ fun BodyBatteryDetailScreen(onBack: () -> Unit) {
                     Text(
                         text = stringResource(R.string.body_battery_chart_title),
                         style = MaterialTheme.typography.titleMedium,
-                        color = VitaTertiary,
+                        color = VitaColors.tertiary,
                         modifier = Modifier.padding(bottom = 12.dp),
                     )
                     if (state.samples.size >= 2) {
                         BodyBatteryCurveChart(
                             samples = state.samples,
-                            accent = VitaTertiary,
+                            accent = VitaColors.tertiary,
                         )
                     } else {
                         Text(
@@ -351,7 +350,7 @@ private fun BodyBatteryNumber(label: String, value: Int) {
         Text(
             text = value.toString(),
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-            color = VitaTertiary,
+            color = VitaColors.tertiary,
         )
     }
 }

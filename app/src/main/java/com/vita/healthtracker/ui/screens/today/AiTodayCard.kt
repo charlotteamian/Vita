@@ -31,7 +31,7 @@ import com.vita.healthtracker.R
 import com.vita.healthtracker.data.ai.AiInsight
 import com.vita.healthtracker.data.ai.AiInsightItem
 import com.vita.healthtracker.data.ai.AiInsightManager
-import com.vita.healthtracker.ui.theme.VitaActive
+import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
 import java.time.Instant
 import java.time.LocalDate
@@ -73,7 +73,7 @@ fun AiTodayCard(
                 Text(
                     text = stringResource(R.string.today_ai_title),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                    color = VitaActive,
+                    color = VitaColors.active,
                     modifier = Modifier.weight(1f),
                 )
                 if (isAiConfigured && fresh && !running) {
@@ -109,7 +109,7 @@ fun AiTodayCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
-                            color = VitaActive.copy(alpha = 0.12f),
+                            color = VitaColors.active.copy(alpha = 0.12f),
                             shape = RoundedCornerShape(12.dp),
                         )
                         .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -119,7 +119,7 @@ fun AiTodayCard(
                     CircularProgressIndicator(
                         modifier = Modifier.size(16.dp),
                         strokeWidth = 2.dp,
-                        color = VitaActive,
+                        color = VitaColors.active,
                     )
                     Text(
                         text = stringResource(R.string.today_ai_analyzing),
@@ -190,8 +190,8 @@ fun AiTodayCard(
                     onClick = onAnalyze,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = VitaActive.copy(alpha = 0.9f),
-                        contentColor = Color(0xFF1A1205),
+                        containerColor = VitaColors.active.copy(alpha = 0.92f),
+                        contentColor = VitaColors.buttonOnActive,
                     ),
                 ) {
                     Text(
@@ -210,13 +210,13 @@ private fun AiTodaySection(title: String, items: List<AiInsightItem>) {
     Text(
         text = title,
         style = MaterialTheme.typography.labelLarge,
-        color = VitaActive,
+        color = VitaColors.active,
     )
     items.forEach { item ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(VitaActive.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
+                .background(VitaColors.active.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {

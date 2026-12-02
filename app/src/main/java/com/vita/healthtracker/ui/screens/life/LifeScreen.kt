@@ -85,13 +85,10 @@ import com.vita.healthtracker.domain.CycleRecordType
 import com.vita.healthtracker.domain.DayStatus
 import com.vita.healthtracker.domain.MoodCatalog
 import com.vita.healthtracker.domain.PredictionConfidence
-import com.vita.healthtracker.ui.theme.VitaActive
+import com.vita.healthtracker.ui.theme.LocalVitaDarkTheme
+import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaHeart
-import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
-import com.vita.healthtracker.ui.theme.VitaPrimary
-import com.vita.healthtracker.ui.theme.VitaSecondary
-import com.vita.healthtracker.ui.theme.VitaTertiary
+import com.vita.healthtracker.ui.theme.readableOnSurface
 import com.vita.healthtracker.ui.vitaViewModel
 import java.time.Instant
 import java.time.LocalDate
@@ -487,7 +484,7 @@ private fun CycleSection(
                                     }
                                 )
                             },
-                            leadingIcon = { Icon(Icons.Outlined.Favorite, contentDescription = null, tint = VitaSecondary) },
+                            leadingIcon = { Icon(Icons.Outlined.Favorite, contentDescription = null, tint = VitaColors.secondary) },
                             colors = AssistChipDefaults.assistChipColors(),
                         )
                     }
@@ -530,7 +527,7 @@ private fun CycleSection(
                 Text(
                     text = "点经期可逐天修改经量、症状和起始日；无出血的症状会单独保留。",
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 val displayItems = if (expandedPeriods) timeline else timeline.take(4)
                 displayItems
@@ -541,7 +538,7 @@ private fun CycleSection(
                         Text(
                             text = "${year}年",
                             style = MaterialTheme.typography.labelLarge,
-                            color = VitaOnSurfaceMuted,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp),
                         )
                         items.forEach { item ->
@@ -611,7 +608,7 @@ private fun HabitTodaySection(
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = onAddHabit) {
-                Icon(Icons.Outlined.Add, contentDescription = "新增习惯", tint = VitaPrimary)
+                Icon(Icons.Outlined.Add, contentDescription = "新增习惯", tint = VitaColors.primary)
             }
         }
 
@@ -632,7 +629,7 @@ private fun HabitTodaySection(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = VitaActive)
+                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = VitaColors.active)
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             "今日待打卡",
@@ -642,11 +639,15 @@ private fun HabitTodaySection(
                         Text(
                             "${today.format(DateTimeFormatter.ofPattern("M月d日"))} · 已完成 $doneCount / ${habits.size}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = VitaOnSurfaceMuted,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 2.dp),
                         )
                     }
-                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "查看习惯日历", tint = VitaOnSurfaceMuted)
+                    Icon(
+                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = "查看习惯日历",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
 
                 when {
@@ -665,13 +666,15 @@ private fun HabitTodaySection(
                         )
                     }
                     else -> {
+                        val isDark = LocalVitaDarkTheme.current
                         pendingHabits.forEach { habit ->
                             val accent = Color(habit.colorHex)
+                            val readableAccent = accent.readableOnSurface(isDark)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.22f else 0.50f))
                                     .padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -693,14 +696,14 @@ private fun HabitTodaySection(
                                     selected = false,
                                     icon = Icons.Outlined.Close,
                                     contentDescription = "标记未完成",
-                                    color = VitaOnSurfaceMuted,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     onClick = { onMark(habit.id, today, HabitCheckIn.StatusMissed, null) },
                                 )
                                 HabitStatusButton(
                                     selected = false,
                                     icon = Icons.Outlined.Check,
                                     contentDescription = "标记完成",
-                                    color = accent,
+                                    color = readableAccent,
                                     onClick = { onMark(habit.id, today, HabitCheckIn.StatusDone, null) },
                                 )
                             }
@@ -748,7 +751,7 @@ private fun HabitRecordSection(
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = onAddHabit) {
-                Icon(Icons.Outlined.Add, contentDescription = "新增习惯", tint = VitaPrimary)
+                Icon(Icons.Outlined.Add, contentDescription = "新增习惯", tint = VitaColors.primary)
             }
         }
 
@@ -783,7 +786,7 @@ private fun HabitRecordSection(
                         Text(
                             "${today.format(DateTimeFormatter.ofPattern("M月d日"))} · 今天",
                             style = MaterialTheme.typography.bodySmall,
-                            color = VitaOnSurfaceMuted,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 2.dp),
                         )
                     }
@@ -806,7 +809,7 @@ private fun HabitRecordSection(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Outlined.Info, contentDescription = null, tint = VitaPrimary)
+                        Icon(Icons.Outlined.Info, contentDescription = null, tint = VitaColors.primary)
                         Text(
                             "点右上角 + 自定义习惯，然后每天打卡。",
                             style = MaterialTheme.typography.bodyMedium,
@@ -847,8 +850,8 @@ private fun HabitWeekStrip(
             }
             val color = when {
                 habits.isEmpty() -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.46f)
-                doneCount == habits.size -> VitaPrimary.copy(alpha = 0.86f)
-                doneCount > 0 -> VitaPrimary.copy(alpha = 0.34f)
+                doneCount == habits.size -> VitaColors.primary.copy(alpha = 0.86f)
+                doneCount > 0 -> VitaColors.primary.copy(alpha = 0.34f)
                 else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
             }
             Column(
@@ -866,7 +869,7 @@ private fun HabitWeekStrip(
                 Text(
                     text = weekdayLabel(date),
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
                 if (date == LocalDate.now()) {
@@ -892,7 +895,9 @@ private fun HabitCheckRow(
     onMark: (String, LocalDate, Int, Int?) -> Unit,
     onArchive: (String) -> Unit,
 ) {
+    val isDark = LocalVitaDarkTheme.current
     val accent = Color(habit.colorHex)
+    val readableAccent = accent.readableOnSurface(isDark)
     val todayStatus = statusMap[habit.id to today.toString()]?.status
     val doneDays = dates.count { date ->
         statusMap[habit.id to date.toString()]?.status == HabitCheckIn.StatusDone
@@ -903,7 +908,7 @@ private fun HabitCheckRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.22f else 0.50f))
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -925,7 +930,12 @@ private fun HabitCheckRow(
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(onClick = { onArchive(habit.id) }, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Outlined.Delete, contentDescription = "删除习惯", tint = VitaOnSurfaceMuted, modifier = Modifier.size(18.dp))
+                    Icon(
+                        Icons.Outlined.Delete,
+                        contentDescription = "删除习惯",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
                 }
             }
             Row(
@@ -935,14 +945,14 @@ private fun HabitCheckRow(
             ) {
                 LinearProgressIndicator(
                     progress = { progress },
-                    color = accent,
-                    trackColor = accent.copy(alpha = 0.12f),
+                    color = readableAccent,
+                    trackColor = readableAccent.copy(alpha = 0.14f),
                     modifier = Modifier.weight(1f).height(5.dp),
                 )
                 Text(
                     text = "$doneDays/${dates.size}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -950,14 +960,14 @@ private fun HabitCheckRow(
             selected = todayStatus == HabitCheckIn.StatusMissed,
             icon = Icons.Outlined.Close,
             contentDescription = "标记未完成",
-            color = VitaOnSurfaceMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             onClick = { onMark(habit.id, today, HabitCheckIn.StatusMissed, todayStatus) },
         )
         HabitStatusButton(
             selected = todayStatus == HabitCheckIn.StatusDone,
             icon = Icons.Outlined.Check,
             contentDescription = "标记完成",
-            color = accent,
+            color = readableAccent,
             onClick = { onMark(habit.id, today, HabitCheckIn.StatusDone, todayStatus) },
         )
     }
@@ -1010,7 +1020,7 @@ private fun SleepRow(sleep: SleepSession) {
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Outlined.Bedtime, contentDescription = null, tint = VitaTertiary, modifier = Modifier.size(24.dp))
+            Icon(Icons.Outlined.Bedtime, contentDescription = null, tint = VitaColors.tertiary, modifier = Modifier.size(24.dp))
             Column(modifier = Modifier.weight(1f).padding(start = 16.dp)) {
                 Text(date, color = MaterialTheme.colorScheme.onSurface)
                 Row(
@@ -1021,7 +1031,7 @@ private fun SleepRow(sleep: SleepSession) {
                     Text(
                         "${sleep.totalMinutes / 60}h ${sleep.totalMinutes % 60}m",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = VitaTertiary
+                        color = VitaColors.tertiary
                     )
                     Text(
                         "深睡: ${sleep.deepMinutes / 60}h ${sleep.deepMinutes % 60}m",
@@ -1064,7 +1074,7 @@ private fun CyclePeriodRow(period: CyclePeriod, onClick: () -> Unit, onDelete: (
                     Text(
                         "  ${period.days}天",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = VitaSecondary,
+                        color = VitaColors.secondary,
                     )
                 }
                 Row(
@@ -1078,7 +1088,7 @@ private fun CyclePeriodRow(period: CyclePeriod, onClick: () -> Unit, onDelete: (
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(VitaSecondary),
+                                .background(VitaColors.secondary),
                         )
                     }
                     repeat((4 - period.avgFlow).coerceAtLeast(0)) {
@@ -1086,7 +1096,7 @@ private fun CyclePeriodRow(period: CyclePeriod, onClick: () -> Unit, onDelete: (
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(VitaSecondary.copy(alpha = 0.15f)),
+                                .background(VitaColors.secondary.copy(alpha = 0.15f)),
                         )
                     }
                     Text(
@@ -1099,7 +1109,7 @@ private fun CyclePeriodRow(period: CyclePeriod, onClick: () -> Unit, onDelete: (
                     Text(
                         text = symptoms.joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
-                        color = VitaOnSurfaceMuted,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1141,14 +1151,14 @@ private fun CycleSpottingRow(entry: CycleEntry, onDelete: () -> Unit) {
                         modifier = Modifier
                             .size(8.dp)
                             .clip(CircleShape)
-                            .background(VitaSecondary),
+                            .background(VitaColors.secondary),
                     )
                     repeat(3) {
                         Box(
                             modifier = Modifier
                                 .size(8.dp)
                                 .clip(CircleShape)
-                                .background(VitaSecondary.copy(alpha = 0.15f)),
+                                .background(VitaColors.secondary.copy(alpha = 0.15f)),
                         )
                     }
                     Text(
@@ -1161,7 +1171,7 @@ private fun CycleSpottingRow(entry: CycleEntry, onDelete: () -> Unit) {
                     Text(
                         text = symptoms.joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall,
-                        color = VitaOnSurfaceMuted,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 4.dp),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1192,13 +1202,13 @@ private fun CycleSymptomOnlyRow(entry: CycleEntry, onDelete: () -> Unit) {
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Outlined.Favorite, contentDescription = null, tint = VitaPrimary, modifier = Modifier.size(20.dp))
+            Icon(Icons.Outlined.Favorite, contentDescription = null, tint = VitaColors.primary, modifier = Modifier.size(20.dp))
             Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(dateText, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyLarge)
                 Text(
                     text = if (symptoms.isEmpty()) "症状记录" else symptoms.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1287,7 +1297,7 @@ private fun PeriodEditorSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
-                            if (entry != null) VitaSecondary.copy(alpha = 0.08f)
+                            if (entry != null) VitaColors.secondary.copy(alpha = 0.08f)
                             else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f),
                             RoundedCornerShape(12.dp),
                         )
@@ -1305,7 +1315,7 @@ private fun PeriodEditorSheet(
                                 Text(
                                     text = "起始日",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = VitaSecondary,
+                                    color = VitaColors.secondary,
                                 )
                             }
                         }
@@ -1341,7 +1351,7 @@ private fun PeriodEditorSheet(
                                 Text(
                                     text = daySymptoms.joinToString("·"),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = VitaOnSurfaceMuted,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
@@ -1399,7 +1409,7 @@ private fun FlowLevelSelector(
                     .size(34.dp)
                     .clip(CircleShape)
                     .background(
-                        if (selected) VitaSecondary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        if (selected) VitaColors.secondary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                     )
                     .clickable { onSelect(level) },
                 contentAlignment = Alignment.Center,
@@ -1421,6 +1431,7 @@ private fun BayesianPredictionCard(state: LifeUiState, modifier: Modifier = Modi
     val prediction = state.prediction
     val todayStatus = state.todayStatus
     val dateFmt = DateTimeFormatter.ofPattern("M月d日")
+    val isDark = LocalVitaDarkTheme.current
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -1439,12 +1450,12 @@ private fun BayesianPredictionCard(state: LifeUiState, modifier: Modifier = Modi
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val statusColor = when (todayStatus) {
-                    DayStatus.MENSTRUAL -> VitaHeart
-                    DayStatus.PREDICTED_PERIOD -> VitaSecondary
-                    DayStatus.OVULATION -> VitaActive
-                    DayStatus.FERTILE -> Color(0xFF66BB6A)
-                    DayStatus.SAFE -> VitaPrimary
-                    DayStatus.UNKNOWN -> Color.Gray
+                    DayStatus.MENSTRUAL -> VitaColors.heart
+                    DayStatus.PREDICTED_PERIOD -> VitaColors.secondary
+                    DayStatus.OVULATION -> VitaColors.active
+                    DayStatus.FERTILE -> VitaColors.fertileGreen
+                    DayStatus.SAFE -> VitaColors.primary
+                    DayStatus.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 Box(
                     modifier = Modifier
@@ -1497,12 +1508,12 @@ private fun BayesianPredictionCard(state: LifeUiState, modifier: Modifier = Modi
                             fontWeight = FontWeight.Bold,
                             fontSize = 48.sp,
                         ),
-                        color = VitaSecondary,
+                        color = VitaColors.secondary,
                     )
                     Text(
                         text = countdown.unit,
                         style = MaterialTheme.typography.titleLarge,
-                        color = VitaSecondary.copy(alpha = 0.8f),
+                        color = VitaColors.secondary.copy(alpha = 0.85f),
                         modifier = Modifier.padding(bottom = 8.dp),
                     )
                 }
@@ -1570,9 +1581,9 @@ private fun BayesianPredictionCard(state: LifeUiState, modifier: Modifier = Modi
                         PredictionConfidence.HIGH -> 1.0f
                     }
                     val progressColor = when (prediction.confidence) {
-                        PredictionConfidence.LOW -> VitaActive
-                        PredictionConfidence.MEDIUM -> VitaSecondary
-                        PredictionConfidence.HIGH -> Color(0xFF66BB6A)
+                        PredictionConfidence.LOW -> VitaColors.active
+                        PredictionConfidence.MEDIUM -> VitaColors.secondary
+                        PredictionConfidence.HIGH -> VitaColors.fertileGreen
                     }
                     LinearProgressIndicator(
                         progress = { progress },
@@ -1583,8 +1594,8 @@ private fun BayesianPredictionCard(state: LifeUiState, modifier: Modifier = Modi
                         color = progressColor,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
-                Text(
-                    text = "${prediction.confidence.labelCn} (${prediction.totalCyclesRecorded}个周期)",
+                    Text(
+                        text = "${prediction.confidence.labelCn} (${prediction.totalCyclesRecorded}个周期)",
                         style = MaterialTheme.typography.labelSmall,
                         color = progressColor,
                     )
@@ -1613,7 +1624,7 @@ private fun BayesianPredictionCard(state: LifeUiState, modifier: Modifier = Modi
                     .fillMaxWidth()
                     .padding(top = 12.dp)
                     .background(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.28f else 0.55f),
                         shape = RoundedCornerShape(10.dp),
                     )
                     .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -1632,6 +1643,7 @@ private fun MoodSummaryCard(
     moodDaily: Map<String, MoodDaily>,
     onClick: () -> Unit,
 ) {
+    val isDark = LocalVitaDarkTheme.current
     val week = remember(today) { (6 downTo 0).map { today.minusDays(it.toLong()) } }
     val todayDaily = moodDaily[today.toString()]
     val todayMood = MoodCatalog.byId(todayDaily?.dominantMoodId)
@@ -1668,14 +1680,15 @@ private fun MoodSummaryCard(
                         else -> "今天 · ${todayMood.label}"
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = todayMood?.let { Color(it.colorHex) } ?: VitaOnSurfaceMuted,
+                    color = todayMood?.let { Color(it.colorHex).readableOnSurface(isDark) }
+                        ?: MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     "近 7 天记了 $logged / 7 天",
                     style = MaterialTheme.typography.labelSmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     week.forEach { d ->
@@ -1684,7 +1697,11 @@ private fun MoodSummaryCard(
                     }
                 }
             }
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "查看情绪轨迹", tint = VitaOnSurfaceMuted)
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = "查看情绪轨迹",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

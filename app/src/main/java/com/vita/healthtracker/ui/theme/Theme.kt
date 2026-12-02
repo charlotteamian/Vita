@@ -63,6 +63,7 @@ fun VitaTheme(
     }
     val colorScheme = if (useDarkTheme) VitaDarkColors else VitaLightColors
     val gradients = if (useDarkTheme) DarkVitaGradients else LightVitaGradients
+    val semanticColors = if (useDarkTheme) DarkVitaSemanticColors else LightVitaSemanticColors
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -83,6 +84,7 @@ fun VitaTheme(
     CompositionLocalProvider(
         LocalVitaGradients provides gradients,
         LocalVitaDarkTheme provides useDarkTheme,
+        LocalVitaColors provides semanticColors,
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

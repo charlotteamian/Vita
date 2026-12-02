@@ -48,7 +48,7 @@ Vita 仅用于个人健康数据聚合、生活习惯记录与信息参考。**V
 
 ## 7. 第三方商标与非官方集成声明
 
-Garmin®、Apple Health®、Samsung Health®、Xiaomi / Mi Fitness®、Fitbit®、Google Health Connect™、Open-Meteo、DeepSeek、Claude（Anthropic）、OpenAI、Kimi（Moonshot）、通义千问（Qwen）、智谱（Zhipu）、Gemini 与 OpenRouter 均为其各自所有者的商标或注册商标。Vita 是一个独立的开源项目，与上述任何公司或品牌均无隶属、合作、授权或背书关系。
+Garmin®、Apple Health®、Google Health Connect™、Open-Meteo、DeepSeek、Claude（Anthropic）、OpenAI、Kimi（Moonshot）、通义千问（Qwen）、智谱（Zhipu）、Gemini 与 OpenRouter 均为其各自所有者的商标或注册商标。Vita 是一个独立的开源项目，与上述任何公司或品牌均无隶属、合作、授权或背书关系。
 
 ---
 
@@ -65,4 +65,4 @@ Vita is a **local-first, open-source Android health tracker** with **no Vita bac
   - **Optional Weather** (`api.open-meteo.com`): Opt-in coarse location rounded to `0.1°` (**~11 km**); exact GPS is never requested or sent.
   - **GitHub Releases Update Check** (`api.github.com` / `github.com`): On-demand check in Settings; verifies package ID, version code, pinned signing certificate SHA-256, and APK SHA-256 before invoking the system installer.
 - **One-Click Clear All Data**: Settings includes **Clear All Data**, which stops sensors, wipes all Room tables, clears DataStore preferences and Keystore secrets, removes cached update APKs, and signs out local Garmin sessions.
-- **Medical & Trademark Disclaimers**: Vita is for general wellness and informational use only—not a medical device, and cycle predictions must **never** be used for contraception or medical decisions. All third-party product and brand names (Garmin, Apple, Samsung, Xiaomi, Fitbit, Google Health Connect, etc.) are trademarks of their respective owners; Vita is an independent, unofficial open-source project.
+- **Medical & Trademark Disclaimers**: Vita is for general wellness and informational use only—not a medical device, and cycle predictions must **never** be used for contraception or medical decisions. All third-party product and brand names (Garmin, Apple, Google Health Connect, etc.) are trademarks of their respective owners; Vita is an independent, unofficial open-source project.

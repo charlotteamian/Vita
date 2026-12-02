@@ -43,25 +43,24 @@ import com.vita.healthtracker.domain.InsightTone
 import com.vita.healthtracker.domain.MetricContribution
 import com.vita.healthtracker.domain.ReadinessBand
 import com.vita.healthtracker.domain.StatusScore
-import com.vita.healthtracker.ui.theme.VitaActive
-import com.vita.healthtracker.ui.theme.VitaError
-import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaPrimary
-import com.vita.healthtracker.ui.theme.VitaTertiary
+import com.vita.healthtracker.ui.theme.LocalVitaDarkTheme
+import com.vita.healthtracker.ui.theme.VitaColors
 
+@Composable
 private fun bandColor(band: ReadinessBand): Color = when (band) {
-    ReadinessBand.PRIME -> VitaTertiary
-    ReadinessBand.GOOD -> VitaPrimary
-    ReadinessBand.FAIR -> VitaActive
-    ReadinessBand.LOW -> Color(0xFFFF9E64)
-    ReadinessBand.DEPLETED -> VitaError
+    ReadinessBand.PRIME -> VitaColors.tertiary
+    ReadinessBand.GOOD -> VitaColors.primary
+    ReadinessBand.FAIR -> VitaColors.active
+    ReadinessBand.LOW -> VitaColors.warning
+    ReadinessBand.DEPLETED -> VitaColors.error
 }
 
+@Composable
 private fun toneColor(tone: InsightTone): Color = when (tone) {
-    InsightTone.POSITIVE -> VitaTertiary
-    InsightTone.NEUTRAL -> VitaPrimary
-    InsightTone.CAUTION -> VitaActive
-    InsightTone.ALERT -> VitaError
+    InsightTone.POSITIVE -> VitaColors.tertiary
+    InsightTone.NEUTRAL -> VitaColors.primary
+    InsightTone.CAUTION -> VitaColors.active
+    InsightTone.ALERT -> VitaColors.error
 }
 
 /**
@@ -80,6 +79,7 @@ fun StatusScoreCard(
     aiTakeover: Boolean = false,
 ) {
     val accent = bandColor(score.band)
+    val isDark = LocalVitaDarkTheme.current
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -90,7 +90,10 @@ fun StatusScoreCard(
             modifier = Modifier
                 .background(
                     Brush.linearGradient(
-                        colors = listOf(accent.copy(alpha = 0.16f), Color(0xFF0E1320)),
+                        colors = listOf(
+                            accent.copy(alpha = if (isDark) 0.16f else 0.10f),
+                            MaterialTheme.colorScheme.surface,
+                        ),
                     ),
                     MaterialTheme.shapes.large,
                 )
@@ -162,14 +165,14 @@ fun StatusScoreCard(
                 Text(
                     text = "${discovery.title}：${discovery.text}",
                     style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
-                    color = VitaTertiary,
+                    color = VitaColors.tertiary,
                 )
             }
 
             Text(
                 text = "${score.confidence.label} · 已参考 ${score.baselineDays} 天记录",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             )
         }
     }
@@ -180,11 +183,14 @@ fun StatusScoreCard(
 private fun TrajectoryStrip(brief: DailyBrief) {
     val points = brief.trajectory
     if (points.isEmpty()) return
+    val tertiary = VitaColors.tertiary
+    val primary = VitaColors.primary
+    val active = VitaColors.active
     val scoreColor = { value: Int ->
         when {
-            value >= 80 -> VitaTertiary
-            value >= 60 -> VitaPrimary
-            else -> VitaActive
+            value >= 80 -> tertiary
+            value >= 60 -> primary
+            else -> active
         }
     }
     androidx.compose.foundation.Canvas(
@@ -233,7 +239,7 @@ private fun TrajectoryStrip(brief: DailyBrief) {
             Text(
                 text = weekDayShort(point.date.dayOfWeek.value),
                 style = MaterialTheme.typography.labelSmall,
-                color = if (point == points.last()) VitaPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (point == points.last()) VitaColors.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = if (point == points.last()) FontWeight.Bold else FontWeight.Normal,
                 modifier = Modifier.weight(1f),
             )
@@ -318,7 +324,7 @@ private fun ContributionBar(c: MetricContribution) {
                 .weight(1f)
                 .height(6.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.06f)),
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
         ) {
             var target by remember { mutableFloatStateOf(0f) }
             val frac by animateFloatAsState(
@@ -346,11 +352,12 @@ private fun ContributionBar(c: MetricContribution) {
     }
 }
 
+@Composable
 private fun subScoreColor(sub: Int): Color = when {
-    sub >= 75 -> VitaTertiary
-    sub >= 55 -> VitaPrimary
-    sub >= 40 -> VitaActive
-    else -> VitaError
+    sub >= 75 -> VitaColors.tertiary
+    sub >= 55 -> VitaColors.primary
+    sub >= 40 -> VitaColors.active
+    else -> VitaColors.error
 }
 
 /** 洞察: 结论 + 建议一次性给全, 不可点、没有第二层。 */

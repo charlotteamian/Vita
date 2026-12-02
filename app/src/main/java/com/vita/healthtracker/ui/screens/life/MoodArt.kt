@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vita.healthtracker.domain.Mood
 import com.vita.healthtracker.domain.MoodShape
+import com.vita.healthtracker.ui.theme.VitaColors
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
@@ -32,7 +33,7 @@ fun MoodGlyph(
     modifier: Modifier = Modifier,
     filled: Boolean = true,
 ) {
-    val baseColor = if (mood != null && filled) Color(mood.colorHex) else Color(0xFF3A4257)
+    val baseColor = if (mood != null && filled) Color(mood.colorHex) else VitaColors.moodUnfilled
     val shape = mood?.shape ?: MoodShape.CIRCLE
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.matchParentSize()) {

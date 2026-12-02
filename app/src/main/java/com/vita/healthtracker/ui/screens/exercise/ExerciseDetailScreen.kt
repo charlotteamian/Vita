@@ -62,10 +62,8 @@ import com.vita.healthtracker.data.prefs.UnitSystem
 import com.vita.healthtracker.domain.ExerciseClassifier
 import com.vita.healthtracker.ui.components.MetricCard
 import com.vita.healthtracker.ui.components.UnitFormatter
-import com.vita.healthtracker.ui.theme.VitaActive
+import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaHeart
-import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
 import com.vita.healthtracker.ui.vitaViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -166,7 +164,7 @@ fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit) {
                         value = "${ex.durationMinutes}",
                         unit = "分钟",
                         icon = null,
-                        accent = VitaActive,
+                        accent = VitaColors.active,
                         modifier = Modifier.weight(1f)
                     )
                     ex.activeCalories?.let { cal ->
@@ -175,7 +173,7 @@ fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit) {
                             value = "${cal.toInt()}",
                             unit = "kcal",
                             icon = null,
-                            accent = VitaActive,
+                            accent = VitaColors.active,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -191,7 +189,7 @@ fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit) {
                             value = "${hr.toInt()}",
                             unit = "bpm",
                             icon = null,
-                            accent = VitaHeart,
+                            accent = VitaColors.heart,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -201,7 +199,7 @@ fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit) {
                             value = "${maxHr.toInt()}",
                             unit = "bpm",
                             icon = null,
-                            accent = VitaHeart,
+                            accent = VitaColors.heart,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -220,23 +218,26 @@ fun ExerciseDetailScreen(exerciseId: String, onBack: () -> Unit) {
                                 .background(brush = VitaGradients.cardSurface, shape = MaterialTheme.shapes.medium)
                                 .padding(16.dp),
                         ) {
+                            val heartColor = VitaColors.heart
                             Text(
                                 text = stringResource(R.string.exercise_hr_chart_title),
                                 style = MaterialTheme.typography.titleLarge,
-                                color = VitaHeart,
+                                color = heartColor,
                                 modifier = Modifier.padding(bottom = 12.dp),
                             )
                             if (state.heartRates.size >= 2) {
                                 key(exerciseId) {
-                                    val hrAxisLabel = rememberAxisLabelComponent(color = VitaOnSurfaceMuted)
+                                    val hrAxisLabel = rememberAxisLabelComponent(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
                                     CartesianChartHost(
                                         chart = rememberCartesianChart(
                                             rememberLineCartesianLayer(
                                                 lineProvider = LineCartesianLayer.LineProvider.series(
                                                     LineCartesianLayer.rememberLine(
-                                                        fill = LineCartesianLayer.LineFill.single(fill(VitaHeart)),
+                                                        fill = LineCartesianLayer.LineFill.single(fill(heartColor)),
                                                         thickness = 3.dp,
-                                                        areaFill = LineCartesianLayer.AreaFill.single(fill(VitaHeart.copy(alpha = 0.16f))),
+                                                        areaFill = LineCartesianLayer.AreaFill.single(fill(heartColor.copy(alpha = 0.16f))),
                                                     )
                                                 ),
                                             ),
@@ -457,7 +458,7 @@ private fun ExerciseMetricSection(
             Text(
                 text = "详细指标",
                 style = MaterialTheme.typography.titleLarge,
-                color = VitaActive,
+                color = VitaColors.active,
             )
             if (rows.isEmpty()) {
                 Text(

@@ -23,24 +23,143 @@ val VitaOnBackground = Color(0xFFE7EAF3)
 val VitaOnSurfaceMuted = Color(0xFF8A94B0)
 
 // ─── Light Palette ────────────────────────────────────────────
-val VitaLightBackground = Color(0xFFF5F7FB)
+val VitaLightBackground = Color(0xFFF2F5FA)
 val VitaLightSurface = Color(0xFFFFFFFF)
-val VitaLightSurfaceVariant = Color(0xFFEBF0F8)
-val VitaLightOutline = Color(0xFFD0D9E8)
+val VitaLightSurfaceVariant = Color(0xFFE7EDF6)
+val VitaLightOutline = Color(0xFFCAD4E4)
 
 val VitaLightPrimary = Color(0xFF1565C0)
 val VitaLightOnPrimary = Color(0xFFFFFFFF)
-val VitaLightSecondary = Color(0xFFC23B6B)
+val VitaLightSecondary = Color(0xFFC2255C)
 val VitaLightOnSecondary = Color(0xFFFFFFFF)
-val VitaLightTertiary = Color(0xFF2E7D4F)
+val VitaLightTertiary = Color(0xFF1F7A48)
 val VitaLightOnTertiary = Color(0xFFFFFFFF)
 val VitaLightError = Color(0xFFC62828)
 val VitaLightOnError = Color(0xFFFFFFFF)
-val VitaLightHeart = Color(0xFFD8346B)
-val VitaLightActive = Color(0xFFC77700)
+val VitaLightHeart = Color(0xFFC92A5B)
+val VitaLightActive = Color(0xFFB35C00)
+val VitaLightWarning = Color(0xFFC84B0F)
+val VitaLightCyan = Color(0xFF0D7A7E)
+val VitaLightFertileGreen = Color(0xFF2E7D32)
+val VitaLightWalkGreen = Color(0xFF1E8E5A)
+val VitaLightCycleGreen = Color(0xFF168A4A)
 
 val VitaLightOnBackground = Color(0xFF111827)
-val VitaLightOnSurfaceMuted = Color(0xFF52607A)
+val VitaLightOnSurfaceMuted = Color(0xFF4B5568)
+
+// ─── Theme-Aware Semantic Colors ──────────────────────────────
+
+@Immutable
+data class VitaSemanticColors(
+    val primary: Color,
+    val secondary: Color,
+    val tertiary: Color,
+    val heart: Color,
+    val active: Color,
+    val warning: Color,
+    val error: Color,
+    val cyan: Color,
+    val fertileGreen: Color,
+    val walkGreen: Color,
+    val cycleGreen: Color,
+    val onSurfaceMuted: Color,
+    val moodUnfilled: Color,
+    val buttonOnActive: Color,
+    val sleepAwake: Color,
+    val sleepRem: Color,
+    val sleepLight: Color,
+    val sleepDeep: Color,
+)
+
+internal val DarkVitaSemanticColors = VitaSemanticColors(
+    primary = VitaPrimary,
+    secondary = VitaSecondary,
+    tertiary = VitaTertiary,
+    heart = VitaHeart,
+    active = VitaActive,
+    warning = Color(0xFFFF9E64),
+    error = VitaError,
+    cyan = Color(0xFF74D7D3),
+    fertileGreen = Color(0xFF66BB6A),
+    walkGreen = Color(0xFF61D394),
+    cycleGreen = Color(0xFF35C26B),
+    onSurfaceMuted = VitaOnSurfaceMuted,
+    moodUnfilled = Color(0xFF3A4257),
+    buttonOnActive = Color(0xFF1A1205),
+    sleepAwake = Color(0xFFFF8A65),
+    sleepRem = Color(0xFFB197FC),
+    sleepLight = Color(0xFF74C0FC),
+    sleepDeep = Color(0xFF3D6BFF),
+)
+
+internal val LightVitaSemanticColors = VitaSemanticColors(
+    primary = VitaLightPrimary,
+    secondary = VitaLightSecondary,
+    tertiary = VitaLightTertiary,
+    heart = VitaLightHeart,
+    active = VitaLightActive,
+    warning = VitaLightWarning,
+    error = VitaLightError,
+    cyan = VitaLightCyan,
+    fertileGreen = VitaLightFertileGreen,
+    walkGreen = VitaLightWalkGreen,
+    cycleGreen = VitaLightCycleGreen,
+    onSurfaceMuted = VitaLightOnSurfaceMuted,
+    moodUnfilled = Color(0xFFCBD4E3),
+    buttonOnActive = Color(0xFFFFFFFF),
+    sleepAwake = Color(0xFFD84315),
+    sleepRem = Color(0xFF6741D9),
+    sleepLight = Color(0xFF1971C2),
+    sleepDeep = Color(0xFF2B4ACB),
+)
+
+val LocalVitaColors = staticCompositionLocalOf { DarkVitaSemanticColors }
+
+/** Theme-aware semantic colors for charts, status cards, and metrics. */
+object VitaColors {
+    val primary: Color @Composable get() = LocalVitaColors.current.primary
+    val secondary: Color @Composable get() = LocalVitaColors.current.secondary
+    val tertiary: Color @Composable get() = LocalVitaColors.current.tertiary
+    val heart: Color @Composable get() = LocalVitaColors.current.heart
+    val active: Color @Composable get() = LocalVitaColors.current.active
+    val warning: Color @Composable get() = LocalVitaColors.current.warning
+    val error: Color @Composable get() = LocalVitaColors.current.error
+    val cyan: Color @Composable get() = LocalVitaColors.current.cyan
+    val fertileGreen: Color @Composable get() = LocalVitaColors.current.fertileGreen
+    val walkGreen: Color @Composable get() = LocalVitaColors.current.walkGreen
+    val cycleGreen: Color @Composable get() = LocalVitaColors.current.cycleGreen
+    val onSurfaceMuted: Color @Composable get() = LocalVitaColors.current.onSurfaceMuted
+    val moodUnfilled: Color @Composable get() = LocalVitaColors.current.moodUnfilled
+    val buttonOnActive: Color @Composable get() = LocalVitaColors.current.buttonOnActive
+    val sleepAwake: Color @Composable get() = LocalVitaColors.current.sleepAwake
+    val sleepRem: Color @Composable get() = LocalVitaColors.current.sleepRem
+    val sleepLight: Color @Composable get() = LocalVitaColors.current.sleepLight
+    val sleepDeep: Color @Composable get() = LocalVitaColors.current.sleepDeep
+}
+
+/**
+ * Ensures bright pastel colors (such as mood or habit tags designed for dark surfaces)
+ * achieve readable contrast when rendered as text or icons on light surfaces.
+ */
+fun Color.readableOnSurface(isDark: Boolean): Color {
+    if (isDark) return this
+    val perceivedLum = 0.2126f * red + 0.7152f * green + 0.0722f * blue
+    if (perceivedLum <= 0.36f) return this
+    val maxC = maxOf(red, green, blue)
+    val minC = minOf(red, green, blue)
+    val mid = (maxC + minC) / 2f
+    val factor = (0.38f / perceivedLum).coerceIn(0.46f, 0.85f)
+    fun deepen(channel: Float): Float {
+        val boosted = (mid + (channel - mid) * 1.35f).coerceIn(0f, 1f)
+        return (boosted * factor).coerceIn(0f, 1f)
+    }
+    return Color(
+        red = deepen(red),
+        green = deepen(green),
+        blue = deepen(blue),
+        alpha = alpha,
+    )
+}
 
 // ─── Theme-Aware Gradient Palette ─────────────────────────────
 
@@ -99,31 +218,31 @@ internal val LightVitaGradients = VitaGradientPalette(
     cardSurface = Brush.linearGradient(
         colors = listOf(
             VitaLightSurface,
-            VitaLightSurfaceVariant.copy(alpha = 0.72f),
+            Color(0xFFF7F9FD),
         ),
     ),
     primaryAccent = Brush.linearGradient(
         colors = listOf(
-            VitaLightPrimary.copy(alpha = 0.10f),
+            VitaLightPrimary.copy(alpha = 0.08f),
             VitaLightSurface,
         ),
     ),
     heartAccent = Brush.linearGradient(
         colors = listOf(
-            VitaLightHeart.copy(alpha = 0.10f),
+            VitaLightHeart.copy(alpha = 0.08f),
             VitaLightSurface,
         ),
     ),
     sleepAccent = Brush.linearGradient(
         colors = listOf(
-            VitaLightTertiary.copy(alpha = 0.10f),
+            VitaLightTertiary.copy(alpha = 0.08f),
             VitaLightSurface,
         ),
     ),
     cycleAccent = Brush.linearGradient(
         colors = listOf(
-            VitaLightSecondary.copy(alpha = 0.10f),
-            VitaLightPrimary.copy(alpha = 0.04f),
+            VitaLightSecondary.copy(alpha = 0.08f),
+            VitaLightPrimary.copy(alpha = 0.03f),
             VitaLightSurface,
         ),
     ),

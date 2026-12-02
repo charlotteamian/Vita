@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -66,12 +67,8 @@ import com.vita.healthtracker.domain.OnboardingAccent
 import com.vita.healthtracker.domain.OnboardingCatalog
 import com.vita.healthtracker.domain.OnboardingSlide
 import com.vita.healthtracker.domain.OnboardingSlideId
-import com.vita.healthtracker.ui.theme.LocalVitaDarkTheme
-import com.vita.healthtracker.ui.theme.VitaActive
+import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaHeart
-import com.vita.healthtracker.ui.theme.VitaLightActive
-import com.vita.healthtracker.ui.theme.VitaLightHeart
 import com.vita.healthtracker.ui.theme.VitaTheme
 import kotlinx.coroutines.launch
 
@@ -126,12 +123,12 @@ internal fun OnboardingContent(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(320.dp)
+                .height(240.dp)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            accentColor.copy(alpha = 0.16f),
-                            accentColor.copy(alpha = 0.04f),
+                            accentColor.copy(alpha = 0.14f),
+                            accentColor.copy(alpha = 0.03f),
                             Color.Transparent,
                         ),
                     ),
@@ -143,7 +140,7 @@ internal fun OnboardingContent(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
+                .padding(horizontal = 24.dp, vertical = 12.dp),
         ) {
             // ─── Top Bar: Progress Pill + Skip ───
             Row(
@@ -393,27 +390,27 @@ private fun OnboardingSlidePage(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(2.dp))
 
         // ─── Visual Emblem ───
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.size(124.dp),
+            modifier = Modifier.size(84.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(124.dp)
+                    .size(84.dp)
                     .clip(CircleShape)
                     .background(VitaGradients.iconGlow(accent)),
             )
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(82.dp)
+                    .size(58.dp)
                     .clip(CircleShape)
                     .background(
                         Brush.linearGradient(
@@ -433,7 +430,7 @@ private fun OnboardingSlidePage(
                     imageVector = icon,
                     contentDescription = null,
                     tint = accent,
-                    modifier = Modifier.size(40.dp),
+                    modifier = Modifier.size(28.dp),
                 )
             }
         }
@@ -441,32 +438,32 @@ private fun OnboardingSlidePage(
         // ─── Tag Pill ───
         Surface(
             shape = RoundedCornerShape(999.dp),
-            color = accent.copy(alpha = 0.14f),
-            border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+            color = accent.copy(alpha = 0.12f),
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.30f)),
         ) {
             Text(
                 text = stringResource(slide.tagRes),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
                 color = accent,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
             )
         }
 
         // ─── Title & Subtitle ───
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 8.dp),
         ) {
             Text(
                 text = stringResource(slide.titleRes),
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                 color = scheme.onBackground,
                 textAlign = TextAlign.Center,
             )
             Text(
                 text = stringResource(slide.subtitleRes),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
@@ -480,13 +477,16 @@ private fun OnboardingSlidePage(
                 .background(VitaGradients.cardSurface)
                 .border(
                     width = 1.dp,
-                    color = scheme.outline.copy(alpha = 0.7f),
+                    color = scheme.outline.copy(alpha = 0.55f),
                     shape = RoundedCornerShape(20.dp),
                 )
-                .padding(18.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                slide.highlightResIds.forEach { bulletRes ->
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                slide.highlightResIds.forEachIndexed { index, bulletRes ->
+                    if (index > 0) {
+                        HorizontalDivider(color = scheme.outline.copy(alpha = 0.25f))
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -520,10 +520,10 @@ private fun OnboardingSlidePage(
                     .background(accent.copy(alpha = 0.08f))
                     .border(
                         width = 1.dp,
-                        color = accent.copy(alpha = 0.25f),
+                        color = accent.copy(alpha = 0.22f),
                         shape = RoundedCornerShape(14.dp),
                     )
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.Top,
             ) {
@@ -532,7 +532,7 @@ private fun OnboardingSlidePage(
                     contentDescription = null,
                     tint = accent,
                     modifier = Modifier
-                        .padding(top = 1.dp)
+                        .padding(top = 2.dp)
                         .size(16.dp),
                 )
                 Text(
@@ -549,13 +549,12 @@ private fun OnboardingSlidePage(
 @Composable
 private fun slideAccentColor(accent: OnboardingAccent): Color {
     val scheme = MaterialTheme.colorScheme
-    val isDark = LocalVitaDarkTheme.current
     return when (accent) {
         OnboardingAccent.PRIMARY -> scheme.primary
         OnboardingAccent.TERTIARY -> scheme.tertiary
-        OnboardingAccent.HEART -> if (isDark) VitaHeart else VitaLightHeart
+        OnboardingAccent.HEART -> VitaColors.heart
         OnboardingAccent.SECONDARY -> scheme.secondary
-        OnboardingAccent.ACTIVE -> if (isDark) VitaActive else VitaLightActive
+        OnboardingAccent.ACTIVE -> VitaColors.active
     }
 }
 

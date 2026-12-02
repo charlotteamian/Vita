@@ -81,12 +81,9 @@ import com.vita.healthtracker.ui.components.StatsRange
 import com.vita.healthtracker.ui.components.UnitFormatter
 import com.vita.healthtracker.ui.components.ringColorFor
 import com.vita.healthtracker.ui.theme.LocalVitaDarkTheme
-import com.vita.healthtracker.ui.theme.VitaActive
+import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaHeart
-import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
-import com.vita.healthtracker.ui.theme.VitaPrimary
-import com.vita.healthtracker.ui.theme.VitaTertiary
+import com.vita.healthtracker.ui.theme.readableOnSurface
 import com.vita.healthtracker.ui.vitaViewModel
 import java.text.NumberFormat
 import java.time.DayOfWeek
@@ -165,12 +162,12 @@ fun StatsScreen(navController: NavController) {
                 onNext = vm::nextPeriod,
                 onToday = vm::jumpPeriodToToday,
             )
-            ChartCard(title = "步数", accentColor = VitaPrimary) {
+            ChartCard(title = "步数", accentColor = VitaColors.primary) {
                 val hasSteps = stepSeries.any { it.second != null }
                 if (hasSteps) {
                     VitaPeriodChart(
                         series = stepSeries,
-                        accentColor = VitaPrimary,
+                        accentColor = VitaColors.primary,
                         style = PeriodChartStyle.Bars,
                         valueLabel = { "%,.0f 步".format(it) },
                     )
@@ -181,7 +178,7 @@ fun StatsScreen(navController: NavController) {
 
             ChartCard(
                 title = if (state.range == StatsRange.Year) "睡眠规律" else "睡眠时长",
-                accentColor = VitaTertiary,
+                accentColor = VitaColors.tertiary,
             ) {
                 val hasSleep = sleepSeries.any { it.second != null }
                 if (hasSleep) {
@@ -190,7 +187,7 @@ fun StatsScreen(navController: NavController) {
                     } else {
                         VitaPeriodChart(
                             series = sleepSeries,
-                            accentColor = VitaTertiary,
+                            accentColor = VitaColors.tertiary,
                             style = PeriodChartStyle.Bars,
                             valueLabel = { "%.1f 小时".format(it) },
                         )
@@ -202,19 +199,19 @@ fun StatsScreen(navController: NavController) {
                 Text(
                     text = "每晚睡眠明细 ›",
                     style = MaterialTheme.typography.labelLarge,
-                    color = VitaTertiary,
+                    color = VitaColors.tertiary,
                     modifier = Modifier
                         .padding(top = 10.dp)
                         .clickable { navController.navigate("sleep_detail") },
                 )
             }
 
-            ChartCard(title = "平均心率", accentColor = VitaHeart) {
+            ChartCard(title = "平均心率", accentColor = VitaColors.heart) {
                 val hasHr = hrSeries.any { it.second != null }
                 if (hasHr) {
                     VitaPeriodChart(
                         series = hrSeries,
-                        accentColor = VitaHeart,
+                        accentColor = VitaColors.heart,
                         style = PeriodChartStyle.Line,
                         valueLabel = { "%.0f bpm".format(it) },
                     )
@@ -268,7 +265,7 @@ private fun PeriodNavigator(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconButton(onClick = onPrevious) {
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "上一期", tint = VitaPrimary)
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "上一期", tint = VitaColors.primary)
         }
         Text(
             text = label,
@@ -283,11 +280,18 @@ private fun PeriodNavigator(
                 onClick = onToday,
                 label = { Text("今日") },
                 leadingIcon = { Icon(Icons.Outlined.Today, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                colors = AssistChipDefaults.assistChipColors(labelColor = VitaPrimary, leadingIconContentColor = VitaPrimary),
+                colors = AssistChipDefaults.assistChipColors(
+                    labelColor = VitaColors.primary,
+                    leadingIconContentColor = VitaColors.primary,
+                ),
             )
         }
         IconButton(onClick = onNext, enabled = canGoNext) {
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "下一期", tint = if (canGoNext) VitaPrimary else VitaOnSurfaceMuted)
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = "下一期",
+                tint = if (canGoNext) VitaColors.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -366,7 +370,10 @@ private fun StatsCalendarCard(
                         onClick = onJumpToToday,
                         label = { Text("今日") },
                         leadingIcon = { Icon(Icons.Outlined.Today, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        colors = AssistChipDefaults.assistChipColors(labelColor = VitaPrimary, leadingIconContentColor = VitaPrimary),
+                        colors = AssistChipDefaults.assistChipColors(
+                            labelColor = VitaColors.primary,
+                            leadingIconContentColor = VitaColors.primary,
+                        ),
                     )
                 }
                 IconButton(
@@ -478,7 +485,7 @@ private fun HistoryJumpStrip(
         Text(
             text = "历史跳转",
             style = MaterialTheme.typography.bodySmall,
-            color = VitaOnSurfaceMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(
             modifier = Modifier
@@ -492,8 +499,8 @@ private fun HistoryJumpStrip(
                     onClick = { selectedYear = year },
                     label = { Text("${year}年") },
                     colors = AssistChipDefaults.assistChipColors(
-                        containerColor = if (selected) VitaPrimary.copy(alpha = 0.16f) else Color.Transparent,
-                        labelColor = if (selected) VitaPrimary else VitaOnSurfaceMuted,
+                        containerColor = if (selected) VitaColors.primary.copy(alpha = 0.16f) else Color.Transparent,
+                        labelColor = if (selected) VitaColors.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                 )
             }
@@ -510,8 +517,8 @@ private fun HistoryJumpStrip(
                     onClick = { onJumpToMonth(item.yearMonth) },
                     label = { Text("${item.yearMonth.monthValue}月 · ${item.daysTracked}天") },
                     colors = AssistChipDefaults.assistChipColors(
-                        containerColor = if (selected) VitaPrimary.copy(alpha = 0.16f) else Color.Transparent,
-                        labelColor = if (selected) VitaPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        containerColor = if (selected) VitaColors.primary.copy(alpha = 0.16f) else Color.Transparent,
+                        labelColor = if (selected) VitaColors.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                 )
             }
@@ -864,25 +871,25 @@ private fun SelectedDaySummary(
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
         val daily = detail.daily
-        daily?.steps?.takeIf { it > 0 }?.let { DataLine("步数", "%,d 步".format(it), VitaPrimary) }
-        daily?.distanceMeters?.takeIf { it > 0.0 }?.let { DataLine("距离", UnitFormatter.formatDistance(it, unitSystem), Color(0xFF74D7D3)) }
-        daily?.activeCalories?.takeIf { it > 0.0 }?.let { DataLine("活跃卡路里", "${it.toInt()} kcal", VitaActive) }
-        daily?.totalCalories?.takeIf { it > 0.0 }?.let { DataLine("总消耗", "${it.toInt()} kcal", VitaActive) }
-        daily?.activeMinutes?.takeIf { it > 0L }?.let { DataLine("活跃分钟", "$it min", VitaActive) }
-        daily?.floorsClimbed?.takeIf { it > 0.0 }?.let { DataLine("爬楼", "${it.toInt()} 层", VitaActive) }
-        daily?.avgHeartRate?.takeIf { it > 0 }?.let { DataLine("平均心率", "$it bpm", VitaHeart) }
-        daily?.restingHeartRate?.takeIf { it > 0 }?.let { DataLine("静息心率", "$it bpm", VitaHeart) }
+        daily?.steps?.takeIf { it > 0 }?.let { DataLine("步数", "%,d 步".format(it), VitaColors.primary) }
+        daily?.distanceMeters?.takeIf { it > 0.0 }?.let { DataLine("距离", UnitFormatter.formatDistance(it, unitSystem), VitaColors.cyan) }
+        daily?.activeCalories?.takeIf { it > 0.0 }?.let { DataLine("活跃卡路里", "${it.toInt()} kcal", VitaColors.active) }
+        daily?.totalCalories?.takeIf { it > 0.0 }?.let { DataLine("总消耗", "${it.toInt()} kcal", VitaColors.active) }
+        daily?.activeMinutes?.takeIf { it > 0L }?.let { DataLine("活跃分钟", "$it min", VitaColors.active) }
+        daily?.floorsClimbed?.takeIf { it > 0.0 }?.let { DataLine("爬楼", "${it.toInt()} 层", VitaColors.active) }
+        daily?.avgHeartRate?.takeIf { it > 0 }?.let { DataLine("平均心率", "$it bpm", VitaColors.heart) }
+        daily?.restingHeartRate?.takeIf { it > 0 }?.let { DataLine("静息心率", "$it bpm", VitaColors.heart) }
         detail.sleeps.filter { it.totalMinutes > 0 }.forEach {
-            DataLine("睡眠", "${it.totalMinutes / 60}h ${it.totalMinutes % 60}m", VitaTertiary)
+            DataLine("睡眠", "${it.totalMinutes / 60}h ${it.totalMinutes % 60}m", VitaColors.tertiary)
         }
         if (detail.exercises.isNotEmpty()) {
-            DataLine("运动", "${detail.exercises.size} 次 / ${detail.exercises.sumOf { it.durationMinutes }} min", VitaActive)
+            DataLine("运动", "${detail.exercises.size} 次 / ${detail.exercises.sumOf { it.durationMinutes }} min", VitaColors.active)
         }
-        daily?.avgStress?.takeIf { it > 0 }?.let { DataLine("压力", "$it", VitaActive) }
-        daily?.avgSpo2?.takeIf { it > 0 }?.let { DataLine("血氧", "$it%", VitaHeart) }
-        daily?.avgRespiration?.takeIf { it > 0.0 }?.let { DataLine("呼吸率", "%.1f 次/分".format(it), VitaPrimary) }
-        daily?.hrv?.takeIf { it > 0 }?.let { DataLine("HRV", "$it ms", VitaHeart) }
-        daily?.weightKg?.takeIf { it > 0.0 }?.let { DataLine("体重", UnitFormatter.formatWeight(it, unitSystem), VitaPrimary) }
+        daily?.avgStress?.takeIf { it > 0 }?.let { DataLine("压力", "$it", VitaColors.active) }
+        daily?.avgSpo2?.takeIf { it > 0 }?.let { DataLine("血氧", "$it%", VitaColors.heart) }
+        daily?.avgRespiration?.takeIf { it > 0.0 }?.let { DataLine("呼吸率", "%.1f 次/分".format(it), VitaColors.primary) }
+        daily?.hrv?.takeIf { it > 0 }?.let { DataLine("HRV", "$it ms", VitaColors.heart) }
+        daily?.weightKg?.takeIf { it > 0.0 }?.let { DataLine("体重", UnitFormatter.formatWeight(it, unitSystem), VitaColors.primary) }
     }
 }
 
@@ -948,13 +955,14 @@ private fun HabitCheckInPill(
 ) {
     val isDark = LocalVitaDarkTheme.current
     val accent = Color(item.colorHex)
+    val readableAccent = accent.readableOnSurface(isDark)
     val pillShape = RoundedCornerShape(20.dp)
     val containerColor = when {
         item.checked -> accent.copy(alpha = if (isDark) 0.24f else 0.18f)
         else -> MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.55f else 0.85f)
     }
     val borderColor = when {
-        item.checked -> accent.copy(alpha = 0.75f)
+        item.checked -> readableAccent.copy(alpha = 0.75f)
         else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
     }
     val contentAlpha = if (enabled) 1f else 0.45f
@@ -974,7 +982,7 @@ private fun HabitCheckInPill(
             Icon(
                 imageVector = Icons.Outlined.Check,
                 contentDescription = null,
-                tint = accent,
+                tint = readableAccent,
                 modifier = Modifier.size(15.dp),
             )
         } else {
@@ -1036,21 +1044,21 @@ private fun RangeSummaryCard(summary: StatsRangeSummary, unitSystem: UnitSystem)
     ChartCard(title = summary.label, accentColor = MaterialTheme.colorScheme.onSurface) {
         val daily = summary.daily
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            DataLine("步数", "%,d 步".format(daily.steps), VitaPrimary)
+            DataLine("步数", "%,d 步".format(daily.steps), VitaColors.primary)
             daily.distanceMeters?.takeIf { it > 0.0 }?.let {
-                DataLine("距离", UnitFormatter.formatDistance(it, unitSystem), Color(0xFF74D7D3))
+                DataLine("距离", UnitFormatter.formatDistance(it, unitSystem), VitaColors.cyan)
             }
             daily.activeCalories?.takeIf { it > 0.0 }?.let {
-                DataLine("活跃卡路里", "${it.toInt()} kcal", VitaActive)
+                DataLine("活跃卡路里", "${it.toInt()} kcal", VitaColors.active)
             }
             daily.avgHeartRate?.takeIf { it > 0 }?.let {
-                DataLine("平均心率", "$it bpm", VitaHeart)
+                DataLine("平均心率", "$it bpm", VitaColors.heart)
             }
             summary.sleepAvgMinutes.takeIf { it > 0 }?.let {
-                DataLine("平均睡眠", "${it / 60}h ${it % 60}m", VitaTertiary)
+                DataLine("平均睡眠", "${it / 60}h ${it % 60}m", VitaColors.tertiary)
             }
             summary.exerciseCount.takeIf { it > 0 }?.let {
-                DataLine("运动", "$it 次 / ${summary.exerciseMinutes} min", VitaActive)
+                DataLine("运动", "$it 次 / ${summary.exerciseMinutes} min", VitaColors.active)
             }
         }
     }
@@ -1079,19 +1087,19 @@ private fun PastSevenDaysCard(summary: StatsRangeSummary, unitSystem: UnitSystem
                 } else {
                     "${summary.sleepNights} 晚 · 平均 ${summary.sleepAvgMinutes / 60}时 ${summary.sleepAvgMinutes % 60}分"
                 }
-                PastSevenLine(VitaTertiary, "睡眠", sleepValue)
+                PastSevenLine(VitaColors.tertiary, "睡眠", sleepValue)
             }
             if (summary.avgSteps > 0L) {
-                PastSevenLine(VitaPrimary, "步数", "平均 %,d".format(summary.avgSteps))
+                PastSevenLine(VitaColors.primary, "步数", "平均 %,d".format(summary.avgSteps))
             }
             summary.avgRestingHeartRate?.let {
-                PastSevenLine(VitaHeart, "心率", "$it 平均静止")
+                PastSevenLine(VitaColors.heart, "心率", "$it 平均静止")
             }
             summary.avgTotalCalories?.let {
-                PastSevenLine(VitaActive, "热量消耗", "平均 %,d".format(it))
+                PastSevenLine(VitaColors.active, "热量消耗", "平均 %,d".format(it))
             }
             summary.avgStress?.let {
-                PastSevenLine(VitaActive, "压力", "平均 $it")
+                PastSevenLine(VitaColors.active, "压力", "平均 $it")
             }
         }
     }
@@ -1128,12 +1136,13 @@ private fun PastSevenLine(color: Color, label: String, value: String) {
     }
 }
 
+@Composable
 private fun colorForExerciseCategory(category: String): Color = when (ExerciseClassifier.displayName(category)) {
-    "步行" -> Color(0xFF61D394)
-    "跑步" -> VitaPrimary
-    "骑行" -> Color(0xFF35C26B)
-    "强度健身", "力量训练" -> VitaActive
-    else -> VitaPrimary
+    "步行" -> VitaColors.walkGreen
+    "跑步" -> VitaColors.primary
+    "骑行" -> VitaColors.cycleGreen
+    "强度健身", "力量训练" -> VitaColors.active
+    else -> VitaColors.primary
 }
 
 private fun pastSevenExerciseLabel(category: String): String = when (ExerciseClassifier.displayName(category)) {
@@ -1144,7 +1153,7 @@ private fun pastSevenExerciseLabel(category: String): String = when (ExerciseCla
 /** 「全部」视图: 整段历史累计总览卡片。 */
 @Composable
 private fun AllTimeSummaryCard(summary: AllTimeSummary, unitSystem: UnitSystem) {
-    ChartCard(title = "全部历史", accentColor = VitaPrimary) {
+    ChartCard(title = "全部历史", accentColor = VitaColors.primary) {
         if (!summary.hasAnyData) {
             Text(
                 "尚无数据,先到\"设置\"页同步一次。",
@@ -1165,7 +1174,7 @@ private fun AllTimeSummaryCard(summary: AllTimeSummary, unitSystem: UnitSystem) 
                 }
                 append("共 ${summary.daysTracked} 天有记录")
             }
-            Text(span, style = MaterialTheme.typography.bodySmall, color = VitaOnSurfaceMuted)
+            Text(span, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             // 累计 Hero: 小屏两列排布, 避免 kcal 被挤成竖排。
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1178,14 +1187,14 @@ private fun AllTimeSummaryCard(summary: AllTimeSummary, unitSystem: UnitSystem) 
                         value = compactCount(summary.totalSteps.toDouble()),
                         unit = "步",
                         label = "累计步数",
-                        accent = VitaPrimary,
+                        accent = VitaColors.primary,
                     )
                     HeroStat(
                         modifier = Modifier.weight(1f),
                         value = UnitFormatter.formatDistanceCompact(summary.totalDistanceMeters, unitSystem),
                         unit = UnitFormatter.distanceUnit(unitSystem),
                         label = "累计距离",
-                        accent = Color(0xFF74D7D3),
+                        accent = VitaColors.cyan,
                     )
                 }
                 HeroStat(
@@ -1193,33 +1202,33 @@ private fun AllTimeSummaryCard(summary: AllTimeSummary, unitSystem: UnitSystem) 
                     value = compactCount(summary.totalActiveCalories),
                     unit = "kcal",
                     label = "累计活跃消耗",
-                    accent = VitaActive,
+                    accent = VitaColors.active,
                 )
             }
 
             // 明细
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 summary.totalActiveMinutes.takeIf { it > 0L }?.let {
-                    DataLine("累计活跃时长", formatHm(it), VitaActive)
+                    DataLine("累计活跃时长", formatHm(it), VitaColors.active)
                 }
                 summary.totalFloors.takeIf { it > 0.0 }?.let {
-                    DataLine("累计爬楼", "${it.toInt()} 层", VitaActive)
+                    DataLine("累计爬楼", "${it.toInt()} 层", VitaColors.active)
                 }
                 summary.exerciseCount.takeIf { it > 0 }?.let {
                     val distPart = if (summary.exerciseDistanceMeters > 0.0) {
                         " · ${UnitFormatter.formatDistance(summary.exerciseDistanceMeters, unitSystem, decimals = 1)}"
                     } else ""
-                    DataLine("运动", "$it 次 / ${summary.exerciseMinutes} min$distPart", VitaPrimary)
+                    DataLine("运动", "$it 次 / ${summary.exerciseMinutes} min$distPart", VitaColors.primary)
                 }
                 summary.sleepNights.takeIf { it > 0 }?.let {
                     DataLine(
                         "睡眠",
                         "$it 晚 · 平均 ${summary.avgSleepMinutes / 60}h ${summary.avgSleepMinutes % 60}m",
-                        VitaTertiary,
+                        VitaColors.tertiary,
                     )
                 }
-                summary.avgHeartRate?.let { DataLine("平均心率", "$it bpm", VitaHeart) }
-                summary.avgRestingHeartRate?.let { DataLine("平均静息心率", "$it bpm", VitaHeart) }
+                summary.avgHeartRate?.let { DataLine("平均心率", "$it bpm", VitaColors.heart) }
+                summary.avgRestingHeartRate?.let { DataLine("平均静息心率", "$it bpm", VitaColors.heart) }
             }
         }
     }
@@ -1258,7 +1267,7 @@ private fun HeroStat(
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = VitaOnSurfaceMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 4.dp),
@@ -1305,8 +1314,9 @@ private fun VitaPeriodChart(
         Text(
             text = "峰值 ${valueLabel(max)}",
             style = MaterialTheme.typography.bodySmall,
-            color = VitaOnSurfaceMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        val gridLineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.14f)
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1317,10 +1327,9 @@ private fun VitaPeriodChart(
             val chartWidth = (size.width - horizontalPadding * 2).coerceAtLeast(1f)
             val chartHeight = (size.height - verticalPadding * 2).coerceAtLeast(1f)
             val bottom = verticalPadding + chartHeight
-            val gridColor = VitaOnSurfaceMuted.copy(alpha = 0.12f)
             for (i in 0..3) {
                 val y = verticalPadding + chartHeight * i / 3f
-                drawLine(gridColor, Offset(horizontalPadding, y), Offset(horizontalPadding + chartWidth, y), 1.dp.toPx())
+                drawLine(gridLineColor, Offset(horizontalPadding, y), Offset(horizontalPadding + chartWidth, y), 1.dp.toPx())
             }
             fun yFor(value: Double): Float =
                 bottom - (((value - min) / span).coerceIn(0.0, 1.0) * chartHeight).toFloat()
@@ -1359,7 +1368,7 @@ private fun VitaPeriodChart(
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             visibleLabels.forEach { label ->
-                Text(label, style = MaterialTheme.typography.bodySmall, color = VitaOnSurfaceMuted)
+                Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -1386,7 +1395,7 @@ private fun SleepYearOverview(summaries: List<StatsSleepSummary>) {
                     Text(
                         "${summary.date.monthValue}月",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = VitaTertiary,
+                        color = VitaColors.tertiary,
                         modifier = Modifier.width(38.dp),
                     )
                     Text(
@@ -1398,8 +1407,8 @@ private fun SleepYearOverview(summaries: List<StatsSleepSummary>) {
                 LinearProgressIndicator(
                     progress = { progress },
                     modifier = Modifier.fillMaxWidth().height(5.dp),
-                    color = VitaTertiary,
-                    trackColor = VitaTertiary.copy(alpha = 0.12f),
+                    color = VitaColors.tertiary,
+                    trackColor = VitaColors.tertiary.copy(alpha = 0.14f),
                 )
             }
         }
@@ -1448,12 +1457,12 @@ private fun DailySummaryCard(state: StatsUiState) {
                 Icon(
                     Icons.AutoMirrored.Outlined.DirectionsWalk,
                     contentDescription = null,
-                    tint = VitaPrimary,
+                    tint = VitaColors.primary,
                     modifier = Modifier.size(36.dp)
                 )
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
-                    Text("步数", style = MaterialTheme.typography.bodyMedium, color = VitaPrimary)
+                    Text("步数", style = MaterialTheme.typography.bodyMedium, color = VitaColors.primary)
                     Text(
                         text = "${daily?.steps ?: 0}",
                         style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
@@ -1476,7 +1485,7 @@ private fun DailySummaryCard(state: StatsUiState) {
                             Text(
                                 text = "${cal.toInt()} kcal",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = VitaActive,
+                                color = VitaColors.active,
                             )
                         }
                     }
@@ -1488,12 +1497,12 @@ private fun DailySummaryCard(state: StatsUiState) {
                 Icon(
                     Icons.Outlined.Bedtime,
                     contentDescription = null,
-                    tint = VitaTertiary,
+                    tint = VitaColors.tertiary,
                     modifier = Modifier.size(36.dp)
                 )
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
-                    Text("睡眠", style = MaterialTheme.typography.bodyMedium, color = VitaTertiary)
+                    Text("睡眠", style = MaterialTheme.typography.bodyMedium, color = VitaColors.tertiary)
                     if (sleep != null && sleep.totalMinutes > 0) {
                         Text(
                             text = "${sleep.totalMinutes / 60}h ${sleep.totalMinutes % 60}m",
@@ -1523,12 +1532,12 @@ private fun DailySummaryCard(state: StatsUiState) {
                 Icon(
                     Icons.Outlined.FavoriteBorder,
                     contentDescription = null,
-                    tint = VitaHeart,
+                    tint = VitaColors.heart,
                     modifier = Modifier.size(36.dp)
                 )
                 Spacer(modifier = Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("平均心率", style = MaterialTheme.typography.bodyMedium, color = VitaHeart)
+                    Text("平均心率", style = MaterialTheme.typography.bodyMedium, color = VitaColors.heart)
                     val hr = daily?.avgHeartRate
                     Text(
                         text = if (hr != null && hr > 0) "$hr bpm" else noDataText,
@@ -1579,7 +1588,7 @@ private fun ExerciseCategoryCard(
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.AutoMirrored.Outlined.DirectionsRun, contentDescription = null, tint = VitaActive, modifier = Modifier.size(28.dp))
+                Icon(Icons.AutoMirrored.Outlined.DirectionsRun, contentDescription = null, tint = VitaColors.active, modifier = Modifier.size(28.dp))
                 Column(modifier = Modifier.padding(start = 16.dp)) {
                     Text(
                         text = ExerciseClassifier.displayName(type),
@@ -1660,7 +1669,7 @@ private fun ExerciseRow(exercise: ExerciseSession, onClick: () -> Unit) {
                     Text(
                         text = "${exercise.activeCalories.toInt()} kcal",
                         style = MaterialTheme.typography.bodySmall,
-                        color = VitaActive
+                        color = VitaColors.active
                     )
                 }
             }
@@ -1671,7 +1680,7 @@ private fun ExerciseRow(exercise: ExerciseSession, onClick: () -> Unit) {
 @Composable
 private fun ChartCard(
     title: String,
-    accentColor: Color = VitaPrimary,
+    accentColor: Color = VitaColors.primary,
     content: @Composable () -> Unit,
 ) {
     Card(

@@ -59,13 +59,10 @@ import com.vita.healthtracker.data.prefs.UnitSystem
 import com.vita.healthtracker.domain.ExerciseClassifier
 import com.vita.healthtracker.domain.healthSourceLabel
 import com.vita.healthtracker.ui.components.UnitFormatter
-import com.vita.healthtracker.ui.theme.VitaActive
+import com.vita.healthtracker.ui.theme.LocalVitaColors
+import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaHeart
-import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
-import com.vita.healthtracker.ui.theme.VitaPrimary
-import com.vita.healthtracker.ui.theme.VitaSecondary
-import com.vita.healthtracker.ui.theme.VitaTertiary
+import com.vita.healthtracker.ui.theme.VitaSemanticColors
 import com.vita.healthtracker.ui.vitaViewModel
 import java.time.Instant
 import java.time.LocalDate
@@ -97,8 +94,9 @@ fun GarminDataDetailScreen(
             .map { record -> record to GarminRawDisplay.describe(record) }
             .filter { (_, block) -> block.rows.isNotEmpty() || block.chart != null }
     }
-    val structuredBlocks = remember(state, unitSystem, sleepTitle) {
-        structuredBlocks(state, unitSystem, sleepTitle)
+    val colors = LocalVitaColors.current
+    val structuredBlocks = remember(state, unitSystem, sleepTitle, colors) {
+        structuredBlocks(state, unitSystem, sleepTitle, colors)
     }
 
     Scaffold(
@@ -209,7 +207,7 @@ private fun FullDataHeader(
 private fun FullDataEmptyCard() {
     GarminRawSurface {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Outlined.Dataset, contentDescription = null, tint = VitaPrimary)
+            Icon(Icons.Outlined.Dataset, contentDescription = null, tint = VitaColors.primary)
             Text(
                 text = stringResource(R.string.full_data_empty_body),
                 style = MaterialTheme.typography.bodyMedium,
@@ -243,7 +241,7 @@ private fun FullDataPayloadCard(block: FullDataBlock) {
                 Text(
                     text = block.source,
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -280,7 +278,7 @@ private fun GarminRawPayloadCard(record: GarminRawRecord, block: GarminDisplayBl
                 Text(
                     text = sourceLabel(record.domain),
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -298,7 +296,7 @@ private fun GarminRawPayloadCard(record: GarminRawRecord, block: GarminDisplayBl
                 Text(
                     text = "还有 ${block.hiddenCount} 项记录已保存，当前页面先不展开。",
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -316,6 +314,7 @@ private fun GarminRawChart(chart: GarminDisplayChart, accent: Color) {
     val minValue = points.minOf { it.value }
     val maxValue = points.maxOf { it.value }
     val range = (maxValue - minValue).takeIf { abs(it) > 0.0001 } ?: 1.0
+    val gridColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.14f)
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Canvas(
@@ -331,7 +330,6 @@ private fun GarminRawChart(chart: GarminDisplayChart, accent: Color) {
             val baseY = topPadding + chartHeight
 
             // 只画 4 条横向基准线, 去掉竖线, 视觉更干净。
-            val gridColor = VitaOnSurfaceMuted.copy(alpha = 0.12f)
             for (i in 0..3) {
                 val y = topPadding + chartHeight * i / 3f
                 drawLine(
@@ -403,7 +401,7 @@ private fun GarminRawChart(chart: GarminDisplayChart, accent: Color) {
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -453,6 +451,7 @@ private fun structuredBlocks(
     state: GarminDataDetailState,
     unitSystem: UnitSystem,
     sleepTitle: String,
+    colors: VitaSemanticColors,
 ): List<FullDataBlock> = buildList {
     state.daily?.toRows(unitSystem)?.takeIf { it.isNotEmpty() }?.let { rows ->
         add(
@@ -461,7 +460,7 @@ private fun structuredBlocks(
                 title = "日汇总",
                 source = healthSourceLabel(state.daily.source),
                 rows = rows,
-                accent = VitaPrimary,
+                accent = colors.primary,
             )
         )
     }
@@ -483,7 +482,7 @@ private fun structuredBlocks(
                 title = blockTitle,
                 source = healthSourceLabel(sleep.source),
                 rows = sleep.toRows(),
-                accent = VitaTertiary,
+                accent = colors.tertiary,
             )
         )
     }
@@ -495,7 +494,7 @@ private fun structuredBlocks(
                 title = "生理期",
                 source = state.cycles.map { healthSourceLabel(it.source) }.distinct().joinToString(" · "),
                 rows = cycleRows,
-                accent = VitaSecondary,
+                accent = colors.secondary,
             )
         )
     }
@@ -508,7 +507,7 @@ private fun structuredBlocks(
                 title = ExerciseClassifier.displayName(category),
                 source = exercises.map { healthSourceLabel(it.source) }.distinct().joinToString(" · "),
                 rows = exercises.toExerciseRows(unitSystem),
-                accent = VitaActive,
+                accent = colors.active,
             )
         )
     }
@@ -524,7 +523,7 @@ private fun structuredBlocks(
                     GarminDisplayRow("平均", values.average().toInt().toString()),
                     GarminDisplayRow("范围", "${values.min()}-${values.max()}"),
                 ),
-                accent = Color(0xFF74D7D3),
+                accent = colors.cyan,
             )
         )
     }
@@ -621,15 +620,16 @@ private fun titleFor(record: GarminRawRecord): String =
         record.categoryLabel
     }
 
+@Composable
 private fun accentFor(categoryKey: String): Color {
     val key = categoryKey.lowercase()
     return when {
-        "heart" in key || "hrv" in key -> VitaHeart
-        "sleep" in key -> VitaTertiary
-        "activity" in key || "training" in key || "intensity" in key -> VitaActive
-        "cycle" in key || "menstrual" in key -> VitaSecondary
-        "spo2" in key || "respiration" in key || "body_battery" in key -> Color(0xFF74D7D3)
-        else -> VitaPrimary
+        "heart" in key || "hrv" in key -> VitaColors.heart
+        "sleep" in key -> VitaColors.tertiary
+        "activity" in key || "training" in key || "intensity" in key -> VitaColors.active
+        "cycle" in key || "menstrual" in key -> VitaColors.secondary
+        "spo2" in key || "respiration" in key || "body_battery" in key -> VitaColors.cyan
+        else -> VitaColors.primary
     }
 }
 

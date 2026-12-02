@@ -83,12 +83,8 @@ import com.vita.healthtracker.domain.HomeMetric
 import com.vita.healthtracker.ui.components.AiConsentDialog
 import com.vita.healthtracker.ui.components.MetricCard
 import com.vita.healthtracker.ui.components.UnitFormatter
-import com.vita.healthtracker.ui.theme.VitaActive
-import com.vita.healthtracker.ui.theme.VitaError
+import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaHeart
-import com.vita.healthtracker.ui.theme.VitaPrimary
-import com.vita.healthtracker.ui.theme.VitaTertiary
 import com.vita.healthtracker.ui.vitaViewModel
 import java.time.Instant
 import java.time.LocalDate
@@ -163,7 +159,10 @@ fun TodayScreen(navController: NavController) {
                         leadingIcon = {
                             Icon(Icons.Outlined.Today, contentDescription = null, modifier = Modifier.size(16.dp))
                         },
-                        colors = AssistChipDefaults.assistChipColors(labelColor = VitaPrimary, leadingIconContentColor = VitaPrimary),
+                        colors = AssistChipDefaults.assistChipColors(
+                            labelColor = VitaColors.primary,
+                            leadingIconContentColor = VitaColors.primary,
+                        ),
                     )
                 }
             }
@@ -187,7 +186,7 @@ fun TodayScreen(navController: NavController) {
                         Text(
                             text = "同步中 ${((state.syncFraction.takeIf { it > 0f } ?: 0f) * 100).toInt().coerceIn(0, 100)}%",
                             style = MaterialTheme.typography.bodySmall,
-                            color = VitaPrimary,
+                            color = VitaColors.primary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.padding(top = 2.dp),
@@ -208,8 +207,8 @@ fun TodayScreen(navController: NavController) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 10.dp),
-                    color = VitaPrimary,
-                    trackColor = VitaPrimary.copy(alpha = 0.12f),
+                    color = VitaColors.primary,
+                    trackColor = VitaColors.primary.copy(alpha = 0.12f),
                 )
             }
         }
@@ -219,49 +218,49 @@ fun TodayScreen(navController: NavController) {
         val unitSystem = state.unitSystem
         val bodyBatteryValue = state.bodyBatterySamples.lastOrNull()?.level ?: daily?.bodyBatteryHigh
         val allCards = listOf(
-            HomeCard(HomeMetric.STEPS, daily?.steps?.toString() ?: "—", "步", Icons.AutoMirrored.Outlined.DirectionsRun, VitaPrimary),
+            HomeCard(HomeMetric.STEPS, daily?.steps?.toString() ?: "—", "步", Icons.AutoMirrored.Outlined.DirectionsRun, VitaColors.primary),
             HomeCard(
                 HomeMetric.DISTANCE,
                 daily?.distanceMeters?.let { UnitFormatter.formatDistanceValue(it, unitSystem) } ?: "—",
                 UnitFormatter.distanceUnit(unitSystem),
                 Icons.Outlined.Straighten,
-                VitaPrimary,
+                VitaColors.primary,
             ),
-            HomeCard(HomeMetric.ACTIVE_CALORIES, daily?.activeCalories?.toInt()?.toString() ?: "—", "kcal", Icons.Outlined.LocalFireDepartment, VitaActive),
-            HomeCard(HomeMetric.TOTAL_CALORIES, daily?.totalCalories?.toInt()?.toString() ?: "—", "kcal", Icons.Outlined.LocalFireDepartment, VitaActive),
-            HomeCard(HomeMetric.ACTIVE_MINUTES, daily?.activeMinutes?.toString() ?: "—", "min", Icons.AutoMirrored.Outlined.DirectionsRun, VitaActive),
-            HomeCard(HomeMetric.FLOORS, daily?.floorsClimbed?.toInt()?.toString() ?: "—", "层", Icons.Outlined.Stairs, VitaActive),
-            HomeCard(HomeMetric.AVG_HEART_RATE, daily?.avgHeartRate?.toString() ?: "—", "bpm", Icons.Outlined.Favorite, VitaHeart),
-            HomeCard(HomeMetric.RESTING_HEART_RATE, daily?.restingHeartRate?.toString() ?: "—", "bpm", Icons.Outlined.Favorite, VitaHeart),
-            HomeCard(HomeMetric.HRV, daily?.hrv?.toString() ?: "—", "ms", Icons.Outlined.MonitorHeart, VitaHeart),
-            HomeCard(HomeMetric.STRESS, daily?.avgStress?.toString() ?: "—", null, Icons.Outlined.Bolt, VitaActive),
+            HomeCard(HomeMetric.ACTIVE_CALORIES, daily?.activeCalories?.toInt()?.toString() ?: "—", "kcal", Icons.Outlined.LocalFireDepartment, VitaColors.active),
+            HomeCard(HomeMetric.TOTAL_CALORIES, daily?.totalCalories?.toInt()?.toString() ?: "—", "kcal", Icons.Outlined.LocalFireDepartment, VitaColors.active),
+            HomeCard(HomeMetric.ACTIVE_MINUTES, daily?.activeMinutes?.toString() ?: "—", "min", Icons.AutoMirrored.Outlined.DirectionsRun, VitaColors.active),
+            HomeCard(HomeMetric.FLOORS, daily?.floorsClimbed?.toInt()?.toString() ?: "—", "层", Icons.Outlined.Stairs, VitaColors.active),
+            HomeCard(HomeMetric.AVG_HEART_RATE, daily?.avgHeartRate?.toString() ?: "—", "bpm", Icons.Outlined.Favorite, VitaColors.heart),
+            HomeCard(HomeMetric.RESTING_HEART_RATE, daily?.restingHeartRate?.toString() ?: "—", "bpm", Icons.Outlined.Favorite, VitaColors.heart),
+            HomeCard(HomeMetric.HRV, daily?.hrv?.toString() ?: "—", "ms", Icons.Outlined.MonitorHeart, VitaColors.heart),
+            HomeCard(HomeMetric.STRESS, daily?.avgStress?.toString() ?: "—", null, Icons.Outlined.Bolt, VitaColors.active),
             HomeCard(
                 HomeMetric.BODY_BATTERY,
                 bodyBatteryValue?.toString() ?: "—",
                 null,
                 Icons.Outlined.BatteryChargingFull,
-                VitaTertiary,
+                VitaColors.tertiary,
                 onClick = {
                     navController.navigate("body_battery?date=${state.date}") {
                         launchSingleTop = true
                     }
                 },
             ),
-            HomeCard(HomeMetric.SPO2, daily?.avgSpo2?.toString() ?: "—", "%", Icons.Outlined.Bloodtype, VitaHeart),
-            HomeCard(HomeMetric.RESPIRATION, daily?.avgRespiration?.let { String.format(Locale.US, "%.1f", it) } ?: "—", "次/分", Icons.Outlined.Air, VitaPrimary),
+            HomeCard(HomeMetric.SPO2, daily?.avgSpo2?.toString() ?: "—", "%", Icons.Outlined.Bloodtype, VitaColors.heart),
+            HomeCard(HomeMetric.RESPIRATION, daily?.avgRespiration?.let { String.format(Locale.US, "%.1f", it) } ?: "—", "次/分", Icons.Outlined.Air, VitaColors.primary),
             HomeCard(
                 HomeMetric.WEIGHT,
                 daily?.weightKg?.let { UnitFormatter.formatWeightValue(it, unitSystem) } ?: "—",
                 UnitFormatter.weightUnit(unitSystem),
                 Icons.Outlined.MonitorWeight,
-                VitaPrimary,
+                VitaColors.primary,
             ),
             HomeCard(
                 HomeMetric.SLEEP,
                 state.lastSleep?.totalMinutes?.let { "${it / 60}h ${it % 60}m" } ?: "—",
                 null,
                 Icons.Outlined.Bedtime,
-                VitaTertiary,
+                VitaColors.tertiary,
                 onClick = state.lastSleep?.let { { navController.navigate("sleep_day/${state.date}") } },
             ),
             HomeCard(
@@ -269,7 +268,7 @@ fun TodayScreen(navController: NavController) {
                 state.lastSleep?.sleepScore?.toString() ?: "—",
                 "分",
                 Icons.Outlined.Bedtime,
-                VitaTertiary,
+                VitaColors.tertiary,
                 onClick = state.lastSleep?.let { { navController.navigate("sleep_day/${state.date}") } },
             ),
             HomeCard(
@@ -277,7 +276,7 @@ fun TodayScreen(navController: NavController) {
                 state.exercises.takeIf { it.isNotEmpty() }?.let { "${it.size} 次" } ?: "—",
                 state.exercises.takeIf { it.isNotEmpty() }?.sumOf { it.durationMinutes }?.let { "$it min" },
                 Icons.AutoMirrored.Outlined.DirectionsRun,
-                VitaPrimary,
+                VitaColors.primary,
                 onClick = if (state.exercises.isNotEmpty()) {
                     {
                         if (state.exercises.size == 1) {
@@ -434,7 +433,7 @@ private fun ExercisePickerDialog(
                         Text(
                             text = "${exercise.durationMinutes} min",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = VitaPrimary,
+                            color = VitaColors.primary,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
@@ -498,13 +497,13 @@ private fun ExercisePreviewCard(
                 Box(
                     modifier = Modifier
                         .size(38.dp)
-                        .background(VitaActive.copy(alpha = 0.14f), CircleShape),
+                        .background(VitaColors.active.copy(alpha = 0.14f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.AutoMirrored.Outlined.DirectionsRun,
                         contentDescription = null,
-                        tint = VitaActive,
+                        tint = VitaColors.active,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -562,7 +561,7 @@ private fun SyncMenuButton(onSync: (Long?) -> Unit) {
             Icon(
                 Icons.Outlined.Refresh,
                 contentDescription = "同步",
-                tint = VitaPrimary,
+                tint = VitaColors.primary,
             )
         }
 
@@ -597,7 +596,7 @@ private fun StopSyncButton(onStop: () -> Unit) {
         Icon(
             Icons.Outlined.Stop,
             contentDescription = "停止同步",
-            tint = VitaError,
+            tint = VitaColors.error,
         )
     }
 }

@@ -65,10 +65,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vita.healthtracker.R
 import com.vita.healthtracker.data.sync.SyncScope
-import com.vita.healthtracker.ui.theme.VitaError
+import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaPrimary
-import com.vita.healthtracker.ui.theme.VitaTertiary
 import com.vita.healthtracker.ui.vitaViewModel
 
 private const val DOMAIN_GARMIN_GLOBAL = "garmin.com"
@@ -341,7 +339,7 @@ private fun GarminUnifiedCard(
                                     modifier = Modifier
                                         .size(7.dp)
                                         .clip(CircleShape)
-                                        .background(VitaTertiary),
+                                        .background(VitaColors.tertiary),
                                 )
                             }
                             Text(
@@ -372,7 +370,7 @@ private fun GarminUnifiedCard(
                         stringResource(R.string.account_garmin_disconnected)
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (connected) VitaTertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (connected) VitaColors.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium,
                 )
             }
@@ -487,7 +485,7 @@ private fun ConnectionBadge(label: String, connected: Boolean) {
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
             .background(
-                if (connected) VitaTertiary.copy(alpha = 0.16f)
+                if (connected) VitaColors.tertiary.copy(alpha = 0.16f)
                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
             )
             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -498,7 +496,7 @@ private fun ConnectionBadge(label: String, connected: Boolean) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = if (connected) VitaTertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (connected) VitaColors.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.Medium,
         )
     }
@@ -633,13 +631,13 @@ private fun HealthConnectOtherBrandsCard() {
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(VitaPrimary.copy(alpha = 0.16f)),
+                        .background(VitaColors.primary.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.DevicesOther,
                         contentDescription = null,
-                        tint = VitaPrimary,
+                        tint = VitaColors.primary,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -652,7 +650,7 @@ private fun HealthConnectOtherBrandsCard() {
                     Text(
                         text = stringResource(R.string.account_hc_guide_brands),
                         style = MaterialTheme.typography.bodySmall,
-                        color = VitaPrimary,
+                        color = VitaColors.primary,
                     )
                 }
             }
@@ -692,6 +690,6 @@ private fun StatusDot(connected: Boolean) {
         modifier = Modifier
             .size(10.dp)
             .clip(CircleShape)
-            .background(if (connected) VitaTertiary else VitaError.copy(alpha = 0.7f)),
+            .background(if (connected) VitaColors.tertiary else VitaColors.error.copy(alpha = 0.7f)),
     )
 }

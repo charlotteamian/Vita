@@ -61,9 +61,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vita.healthtracker.data.local.entity.SleepSession
 import com.vita.healthtracker.domain.SleepStage
 import com.vita.healthtracker.domain.SleepStageSegment
+import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
-import com.vita.healthtracker.ui.theme.VitaTertiary
 import com.vita.healthtracker.ui.vitaViewModel
 import java.time.Instant
 import java.time.LocalDate
@@ -75,11 +74,12 @@ private val HHMM = DateTimeFormatter.ofPattern("HH:mm")
 /** 分期在图里的行序 (从上到下) / 颜色 / 中文名。 */
 private data class StageStyle(val row: Int, val color: Color, val label: String)
 
-private val STAGE_STYLES = mapOf(
-    SleepStage.AWAKE to StageStyle(0, Color(0xFFFF8A65), "清醒"),
-    SleepStage.REM to StageStyle(1, Color(0xFFB197FC), "REM"),
-    SleepStage.LIGHT to StageStyle(2, Color(0xFF74C0FC), "浅睡"),
-    SleepStage.DEEP to StageStyle(3, Color(0xFF3D6BFF), "深睡"),
+@Composable
+private fun stageStyles(): Map<SleepStage, StageStyle> = mapOf(
+    SleepStage.AWAKE to StageStyle(0, VitaColors.sleepAwake, "清醒"),
+    SleepStage.REM to StageStyle(1, VitaColors.sleepRem, "REM"),
+    SleepStage.LIGHT to StageStyle(2, VitaColors.sleepLight, "浅睡"),
+    SleepStage.DEEP to StageStyle(3, VitaColors.sleepDeep, "深睡"),
 )
 
 /** 某一天的睡眠详情: 整晚分期图 + 各阶段占比 + 小睡。 */
@@ -142,7 +142,7 @@ fun SleepDayDetailScreen(dateText: String, onBack: () -> Unit) {
                         Text(
                             text = "这晚没有分期数据（整晚深浅图来自佳明同步；其它来源只显示汇总）。",
                             style = MaterialTheme.typography.bodySmall,
-                            color = VitaOnSurfaceMuted,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -245,7 +245,7 @@ private fun SleepEditSheet(
             Text(
                 text = "$previewStart 入睡 → $previewEnd 醒来 · 共 ${durMin / 60}h ${durMin % 60}m",
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (valid) VitaTertiary else MaterialTheme.colorScheme.error,
+                color = if (valid) VitaColors.tertiary else MaterialTheme.colorScheme.error,
                 fontWeight = FontWeight.SemiBold,
             )
             if (session.isEdited) {
@@ -256,7 +256,7 @@ private fun SleepEditSheet(
                         text = "手表原始记录：${Instant.ofEpochMilli(origStart).atZone(zone).format(EDIT_DT)} → " +
                             Instant.ofEpochMilli(origEnd).atZone(zone).format(EDIT_DT),
                         style = MaterialTheme.typography.bodySmall,
-                        color = VitaOnSurfaceMuted,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -335,7 +335,7 @@ private fun SleepSummaryCard(sleep: SleepSession, onEdit: () -> Unit) {
                 Text(
                     text = "${sleep.totalMinutes / 60}h ${sleep.totalMinutes % 60}m",
                     style = MaterialTheme.typography.headlineLarge,
-                    color = VitaTertiary,
+                    color = VitaColors.tertiary,
                 )
                 Text(
                     text = "$start 入睡 · $end 醒来" + if (sleep.isEdited) " · 已修正" else "",
@@ -349,12 +349,12 @@ private fun SleepSummaryCard(sleep: SleepSession, onEdit: () -> Unit) {
                     Text(
                         text = "$score",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = VitaTertiary,
+                        color = VitaColors.tertiary,
                     )
                     Text(
                         text = "睡眠评分",
                         style = MaterialTheme.typography.labelSmall,
-                        color = VitaOnSurfaceMuted,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -373,6 +373,8 @@ private fun SleepSummaryCard(sleep: SleepSession, onEdit: () -> Unit) {
 @Composable
 private fun HypnogramCard(segments: List<SleepStageSegment>) {
     val zone = remember { ZoneId.systemDefault() }
+    val styles = stageStyles()
+    val stepLineColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.20f)
     val startMs = remember(segments) { segments.minOf { it.startEpochMs } }
     val endMs = remember(segments) { segments.maxOf { it.endEpochMs } }
     SleepCard {
@@ -391,7 +393,7 @@ private fun HypnogramCard(segments: List<SleepStageSegment>) {
                 modifier = Modifier.height(160.dp),
                 verticalArrangement = Arrangement.SpaceAround,
             ) {
-                STAGE_STYLES.values.sortedBy { it.row }.forEach { style ->
+                styles.values.sortedBy { it.row }.forEach { style ->
                     Text(
                         text = style.label,
                         style = MaterialTheme.typography.labelSmall,
@@ -406,11 +408,11 @@ private fun HypnogramCard(segments: List<SleepStageSegment>) {
                     .height(160.dp),
             ) {
                 val total = (endMs - startMs).coerceAtLeast(1L).toFloat()
-                val bandH = size.height / STAGE_STYLES.size
+                val bandH = size.height / styles.size
                 val barH = bandH * 0.62f
                 var prev: Pair<Float, Int>? = null // (x, row) 上一段结束位置, 画阶梯连接线
                 segments.forEach { seg ->
-                    val style = STAGE_STYLES.getValue(seg.stage)
+                    val style = styles.getValue(seg.stage)
                     val x0 = (seg.startEpochMs - startMs) / total * size.width
                     val x1 = (seg.endEpochMs - startMs) / total * size.width
                     val yCenter = style.row * bandH + bandH / 2f
@@ -418,7 +420,7 @@ private fun HypnogramCard(segments: List<SleepStageSegment>) {
                         if (pRow != style.row) {
                             val pyCenter = pRow * bandH + bandH / 2f
                             drawLine(
-                                color = Color.White.copy(alpha = 0.14f),
+                                color = stepLineColor,
                                 start = Offset(px, pyCenter),
                                 end = Offset(px, yCenter),
                                 strokeWidth = 1.5.dp.toPx(),
@@ -449,7 +451,7 @@ private fun HypnogramCard(segments: List<SleepStageSegment>) {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -459,6 +461,7 @@ private fun HypnogramCard(segments: List<SleepStageSegment>) {
 /** 各阶段时长 + 占比条。 */
 @Composable
 private fun StageBreakdownCard(sleep: SleepSession) {
+    val styles = stageStyles()
     val rows = listOf(
         SleepStage.DEEP to sleep.deepMinutes,
         SleepStage.LIGHT to sleep.lightMinutes,
@@ -479,7 +482,7 @@ private fun StageBreakdownCard(sleep: SleepSession) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             rows.forEach { (stage, minutes) ->
-                val style = STAGE_STYLES.getValue(stage)
+                val style = styles.getValue(stage)
                 val fraction = minutes.toFloat() / denominator
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -531,7 +534,7 @@ private fun NapRow(nap: SleepSession, onEdit: () -> Unit) {
             Text(
                 text = "${nap.totalMinutes / 60}h ${nap.totalMinutes % 60}m",
                 style = MaterialTheme.typography.bodyMedium,
-                color = VitaTertiary,
+                color = VitaColors.tertiary,
                 fontWeight = FontWeight.SemiBold,
             )
         }

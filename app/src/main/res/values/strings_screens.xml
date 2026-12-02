@@ -95,7 +95,7 @@
     <string name="mood_journal_earlier_header">更早 · 最近 %1$d 天</string>
     <string name="mood_journal_today">今天</string>
     <string name="mood_journal_empty_today">还没记录今天的心情，点下面随手记一笔</string>
-    <string name="mood_journal_add_now">＋ 记此刻</string>
+    <string name="mood_journal_add_now">记此刻</string>
     <string name="mood_journal_empty_day">这天还没记录心情，点下面补记一条</string>
     <string name="mood_journal_add_past">补记一条</string>
     <string name="mood_journal_clear_day">清空这天</string>
@@ -126,12 +126,12 @@
     <string name="account_garmin_stop">停止</string>
     <string name="account_garmin_sync_incremental">增量同步</string>
     <string name="account_garmin_sync_done_hint">最近一次已有日汇总写入/更新，可到统计页日历查看具体日期。</string>
-    <string name="account_other_brands_section">其他品牌手表与手机</string>
-    <string name="account_hc_guide_title">通过 Health Connect 同步多品牌设备</string>
-    <string name="account_hc_guide_brands">三星 Galaxy Watch / 小米手环与手表 / Fitbit / Pixel Watch / Google Fit 等</string>
-    <string name="account_hc_guide_body">Android 生态的主流手表与运动 App 均支持写入系统级 Health Connect。你无需在此重复输入第三方账号密码：</string>
-    <string name="account_hc_guide_step_1">1. 在对应品牌 App（如 Samsung Health、小米运动健康、Fitbit）的设置中开启「同步到 Health Connect」。</string>
-    <string name="account_hc_guide_step_2">2. 返回 Vita 的「设置 → Health Connect」授予读取权限，即可自动汇总步数、心率、睡眠与运动记录。</string>
+    <string name="account_other_brands_section">系统健康中枢</string>
+    <string name="account_hc_guide_title">通过 Health Connect 同步健康数据</string>
+    <string name="account_hc_guide_brands">Android Health Connect 系统级健康数据中心</string>
+    <string name="account_hc_guide_body">支持 Health Connect 的手表或运动 App 均可通过系统通道同步数据，无需在 Vita 中重复输入第三方账号密码：</string>
+    <string name="account_hc_guide_step_1">1. 在 Garmin Connect 或其他兼容 App 的设置中开启「同步到 Health Connect」。</string>
+    <string name="account_hc_guide_step_2">2. 返回 Vita 的「设置 → 数据源与权限」授予读取权限，即可自动汇总步数、心率、睡眠与运动记录。</string>
 
     <!-- 统计页活动三环与习惯合并打卡 (StatsScreen) -->
     <string name="stats_calendar_summary_both">本月全闭环 %1$d 天 · 打卡全勤 %2$d 天</string>

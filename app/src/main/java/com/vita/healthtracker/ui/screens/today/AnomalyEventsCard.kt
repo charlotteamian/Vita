@@ -25,10 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vita.healthtracker.domain.AnomalyEvent
 import com.vita.healthtracker.domain.AnomalySeverity
-import com.vita.healthtracker.ui.theme.VitaActive
-import com.vita.healthtracker.ui.theme.VitaError
-import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
-import com.vita.healthtracker.ui.theme.VitaPrimary
+import com.vita.healthtracker.ui.theme.LocalVitaDarkTheme
+import com.vita.healthtracker.ui.theme.VitaColors
 
 /** 只在连续变化比较明显时出现；没有内容时不占位。 */
 @Composable
@@ -37,6 +35,7 @@ fun AnomalyEventsCard(
     modifier: Modifier = Modifier,
 ) {
     if (events.isEmpty()) return
+    val isDark = LocalVitaDarkTheme.current
     val strongest = events.first().severity
     val accent = severityColor(strongest)
     Card(
@@ -47,7 +46,12 @@ fun AnomalyEventsCard(
         Column(
             modifier = Modifier
                 .background(
-                    Brush.linearGradient(listOf(accent.copy(alpha = 0.17f), Color(0xFF0E1320))),
+                    Brush.linearGradient(
+                        listOf(
+                            accent.copy(alpha = if (isDark) 0.17f else 0.10f),
+                            MaterialTheme.colorScheme.surface,
+                        ),
+                    ),
                     MaterialTheme.shapes.large,
                 )
                 .padding(18.dp),
@@ -62,7 +66,7 @@ fun AnomalyEventsCard(
                 Text(
                     text = "这些变化来自连续几天的记录，仅供日常参考",
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             events.forEach { event -> EventBlock(event) }
@@ -122,8 +126,9 @@ private fun EventBlock(event: AnomalyEvent) {
     }
 }
 
+@Composable
 private fun severityColor(severity: AnomalySeverity): Color = when (severity) {
-    AnomalySeverity.ALERT -> VitaError
-    AnomalySeverity.WATCH -> VitaActive
-    AnomalySeverity.NOTICE -> VitaPrimary
+    AnomalySeverity.ALERT -> VitaColors.error
+    AnomalySeverity.WATCH -> VitaColors.active
+    AnomalySeverity.NOTICE -> VitaColors.primary
 }

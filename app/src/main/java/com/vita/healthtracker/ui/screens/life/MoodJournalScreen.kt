@@ -70,9 +70,10 @@ import com.vita.healthtracker.domain.MoodMoment
 import com.vita.healthtracker.domain.MoodShape
 import com.vita.healthtracker.domain.WeatherCatalog
 import com.vita.healthtracker.domain.WeatherKind
-import com.vita.healthtracker.ui.theme.VitaActive
+import com.vita.healthtracker.ui.theme.LocalVitaDarkTheme
+import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaOnSurfaceMuted
+import com.vita.healthtracker.ui.theme.readableOnSurface
 import com.vita.healthtracker.ui.vitaViewModel
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -252,6 +253,7 @@ fun MoodJournalScreen(onBack: () -> Unit) {
 
 @Composable
 private fun MoodWeekSummary(week: List<LocalDate>, moodDaily: Map<String, MoodDaily>) {
+    val isDark = LocalVitaDarkTheme.current
     val logged = week.count { moodDaily.containsKey(it.toString()) }
     val moments = week.sumOf { moodDaily[it.toString()]?.count ?: 0 }
     Column(
@@ -271,7 +273,7 @@ private fun MoodWeekSummary(week: List<LocalDate>, moodDaily: Map<String, MoodDa
         Text(
             stringResource(R.string.mood_journal_week_tip),
             style = MaterialTheme.typography.bodySmall,
-            color = VitaOnSurfaceMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(
             modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
@@ -288,7 +290,8 @@ private fun MoodWeekSummary(week: List<LocalDate>, moodDaily: Map<String, MoodDa
                     Text(
                         weekdayLabelCn(date),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (mood == null) VitaOnSurfaceMuted else Color(mood.colorHex),
+                        color = if (mood == null) MaterialTheme.colorScheme.onSurfaceVariant
+                        else Color(mood.colorHex).readableOnSurface(isDark),
                         maxLines = 1,
                     )
                 }
@@ -305,11 +308,13 @@ private fun TodayMomentsCard(
     onAdd: () -> Unit,
     onEditMoment: (MoodMoment) -> Unit,
 ) {
+    val isDark = LocalVitaDarkTheme.current
+    val cardTint = VitaColors.active.copy(alpha = if (isDark) 0.10f else 0.08f)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(VitaActive.copy(alpha = 0.10f))
+            .background(cardTint)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -327,7 +332,7 @@ private fun TodayMomentsCard(
             Text(
                 stringResource(R.string.mood_journal_empty_today),
                 style = MaterialTheme.typography.bodySmall,
-                color = VitaOnSurfaceMuted,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
             daily.moments.forEach { moment ->
@@ -342,7 +347,7 @@ private fun TodayMomentsCard(
                         if (daily.volatility >= 2) append(" · 起伏较大")
                     },
                     style = MaterialTheme.typography.labelSmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -352,6 +357,7 @@ private fun TodayMomentsCard(
 
 @Composable
 private fun MomentRow(moment: MoodMoment, onClick: () -> Unit) {
+    val isDark = LocalVitaDarkTheme.current
     val mood = MoodCatalog.byId(moment.moodId)
     Row(
         modifier = Modifier
@@ -365,7 +371,7 @@ private fun MomentRow(moment: MoodMoment, onClick: () -> Unit) {
         Text(
             moment.time.format(HHMM),
             style = MaterialTheme.typography.labelMedium,
-            color = VitaOnSurfaceMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(42.dp),
         )
         MoodGlyph(mood = mood, size = 30.dp, filled = mood != null)
@@ -373,14 +379,15 @@ private fun MomentRow(moment: MoodMoment, onClick: () -> Unit) {
             Text(
                 mood?.label ?: moment.moodId,
                 style = MaterialTheme.typography.bodyMedium,
-                color = mood?.let { Color(it.colorHex) } ?: MaterialTheme.colorScheme.onSurface,
+                color = mood?.let { Color(it.colorHex).readableOnSurface(isDark) }
+                    ?: MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.SemiBold,
             )
             if (moment.note.isNotBlank()) {
                 Text(
                     moment.note,
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -395,26 +402,28 @@ private fun MomentRow(moment: MoodMoment, onClick: () -> Unit) {
         Icon(
             Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = "编辑",
-            tint = VitaOnSurfaceMuted,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
 @Composable
 private fun AddMomentButton(text: String, onClick: () -> Unit) {
+    val isDark = LocalVitaDarkTheme.current
+    val active = VitaColors.active
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(VitaActive.copy(alpha = 0.16f))
+            .background(active.copy(alpha = if (isDark) 0.16f else 0.14f))
             .clickable(onClick = onClick)
             .padding(vertical = 11.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.Add, contentDescription = null, tint = VitaActive)
+        Icon(Icons.Outlined.Add, contentDescription = null, tint = active)
         Spacer(modifier = Modifier.width(6.dp))
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = VitaActive, fontWeight = FontWeight.SemiBold)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = active, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -425,13 +434,14 @@ private fun PastDayRow(
     weather: WeatherKind?,
     onClick: () -> Unit,
 ) {
+    val isDark = LocalVitaDarkTheme.current
     val dateLabel = remember(date) { date.format(DateTimeFormatter.ofPattern("M月d日")) }
     val dominant = MoodCatalog.byId(daily?.dominantMoodId)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.14f))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = if (isDark) 0.55f else 0.95f))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -448,7 +458,8 @@ private fun PastDayRow(
             Text(
                 text = pastDaySubtitle(daily, dominant),
                 style = MaterialTheme.typography.bodySmall,
-                color = dominant?.let { Color(it.colorHex) } ?: VitaOnSurfaceMuted,
+                color = dominant?.let { Color(it.colorHex).readableOnSurface(isDark) }
+                    ?: MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         weather?.let {
@@ -461,7 +472,7 @@ private fun PastDayRow(
         Icon(
             Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = "编辑这天",
-            tint = VitaOnSurfaceMuted,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -517,7 +528,7 @@ private fun MoodDayEditorSheet(
                 Text(
                     stringResource(R.string.mood_journal_empty_day),
                     style = MaterialTheme.typography.bodySmall,
-                    color = VitaOnSurfaceMuted,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 moments.forEach { moment ->
@@ -527,7 +538,10 @@ private fun MoodDayEditorSheet(
             AddMomentButton(text = stringResource(R.string.mood_journal_add_past), onClick = onAddMoment)
             if (moments.isNotEmpty()) {
                 TextButton(onClick = onClearDay) {
-                    Text(stringResource(R.string.mood_journal_clear_day), color = VitaOnSurfaceMuted)
+                    Text(
+                        stringResource(R.string.mood_journal_clear_day),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
@@ -616,7 +630,7 @@ private fun MoodMomentDialog(
                     Text(
                         "长按自己加的情绪可以修改或删除",
                         style = MaterialTheme.typography.labelSmall,
-                        color = VitaOnSurfaceMuted,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 // 天气随情绪一起记 (一天多变); 可选, 再点选中的可取消。
@@ -660,7 +674,9 @@ private fun MoodMomentDialog(
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (onDelete != null) {
-                    TextButton(onClick = onDelete) { Text("删除", color = VitaOnSurfaceMuted) }
+                    TextButton(onClick = onDelete) {
+                        Text("删除", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 TextButton(onClick = onDismiss) { Text("取消") }
             }
@@ -678,12 +694,13 @@ private fun MoodPickItem(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val isDark = LocalVitaDarkTheme.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(
                 if (selected) Color(mood.colorHex).copy(alpha = 0.18f)
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.12f),
+                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.12f else 0.45f),
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(vertical = 10.dp, horizontal = 4.dp),
@@ -694,7 +711,7 @@ private fun MoodPickItem(
         Text(
             mood.label,
             style = MaterialTheme.typography.labelMedium,
-            color = if (selected) Color(mood.colorHex) else MaterialTheme.colorScheme.onSurface,
+            color = if (selected) Color(mood.colorHex).readableOnSurface(isDark) else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
@@ -708,10 +725,11 @@ private fun AddCustomMoodItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = LocalVitaDarkTheme.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.12f))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (isDark) 0.12f else 0.45f))
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -721,12 +739,12 @@ private fun AddCustomMoodItem(
             modifier = Modifier.size(40.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.Add, contentDescription = null, tint = VitaOnSurfaceMuted)
+            Icon(Icons.Outlined.Add, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Text(
             "新情绪",
             style = MaterialTheme.typography.labelMedium,
-            color = VitaOnSurfaceMuted,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             maxLines = 1,
         )
@@ -793,6 +811,7 @@ private fun CustomMoodEditorDialog(
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    val isDark = LocalVitaDarkTheme.current
                     VALENCE_OPTIONS.forEach { (value, text) ->
                         FilterChip(
                             selected = valence == value,
@@ -800,7 +819,7 @@ private fun CustomMoodEditorDialog(
                             label = { Text(text) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = Color(colorHex).copy(alpha = 0.22f),
-                                selectedLabelColor = Color(colorHex),
+                                selectedLabelColor = Color(colorHex).readableOnSurface(isDark),
                             ),
                         )
                     }
@@ -860,7 +879,9 @@ private fun CustomMoodEditorDialog(
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (onDelete != null) {
-                    TextButton(onClick = onDelete) { Text("删除", color = VitaOnSurfaceMuted) }
+                    TextButton(onClick = onDelete) {
+                        Text("删除", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 TextButton(onClick = onDismiss) { Text("取消") }
             }
@@ -869,10 +890,11 @@ private fun CustomMoodEditorDialog(
     )
 }
 
+@Composable
 private fun weatherColor(weather: WeatherKind?): Color = when (weather?.severity) {
-    2 -> Color(0xFFFF8A65)
-    1 -> Color(0xFF74C0FC)
-    else -> Color(0xFFFFD166)
+    2 -> VitaColors.warning
+    1 -> VitaColors.primary
+    else -> VitaColors.active
 }
 
 private fun weekdayLabelCn(date: LocalDate): String = when (date.dayOfWeek) {

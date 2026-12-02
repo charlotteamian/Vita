@@ -32,8 +32,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vita.healthtracker.data.local.entity.SleepSession
+import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
-import com.vita.healthtracker.ui.theme.VitaTertiary
 import com.vita.healthtracker.ui.vitaViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -129,7 +129,7 @@ private fun DetailedSleepRow(
                 Text(
                     text = timeStr,
                     style = MaterialTheme.typography.titleSmall,
-                    color = VitaTertiary,
+                    color = VitaColors.tertiary,
                     maxLines = 1,
                     softWrap = false,
                 )
@@ -143,7 +143,7 @@ private fun DetailedSleepRow(
                 Text(
                     text = "${sleep.totalMinutes / 60}h ${sleep.totalMinutes % 60}m",
                     style = MaterialTheme.typography.headlineMedium,
-                    color = VitaTertiary
+                    color = VitaColors.tertiary
                 )
             }
 
