@@ -4,9 +4,14 @@
 
 ## [Unreleased]
 
-面向公开开源与通用用户体验的全面重构与安全加固。
+---
+
+## [0.3.0] - 2026-12-02
+
+面向公开开源与通用用户体验的全面重构、安全加固与活动圆环日历升级。
 
 ### Added
+- **活动圆环日历与统一习惯补打卡**：数据页月历升级为三圈同心活动圆环（步数 / 活动热量 / 运动时长）并叠加习惯打卡微角标，支持在主日历中统一完成习惯补打卡与每日闭环查看；默认每日目标调整为 10,000 步 / 400 kcal / 30 分钟运动时长（均可在设置中自定义）。
 - **首次启动引导与帮助中心**：新增首次启动多步骤新手引导，并在设置页提供可随时回看的「帮助中心」。
 - **加密 JSON 备份**：SAF 导出/导入新增可选口令加密（PBKDF2-HMAC-SHA256 + AES-256-GCM），同时保持向后兼容旧版明文 JSON 备份。
 - **Android Keystore 密钥隔离存储**：AI API Key 改为按服务商预设独立存储，并由 Android Keystore（AES-256-GCM）加密保护，支持无缝迁移历史明文配置。
@@ -54,6 +59,7 @@
 - **初始版本发布**：基于 Kotlin、Jetpack Compose、Room 与 Android Health Connect 搭建纯本地健康追踪应用。
 - 支持今日健康总览、日/周/月/年统计图表、手动生理周期记录与预测、SAF JSON 备份导入导出以及后台定时同步。
 
-[Unreleased]: https://github.com/charlotteamian/Vita/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/charlotteamian/Vita/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/charlotteamian/Vita/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/charlotteamian/Vita/releases/tag/v0.2.0
 [0.1.0]: https://github.com/charlotteamian/Vita/releases/tag/v0.1.0
