@@ -75,8 +75,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.vita.healthtracker.R
 import com.vita.healthtracker.domain.HelpCategory
 import com.vita.healthtracker.domain.HelpCenterCatalog
@@ -84,6 +87,7 @@ import com.vita.healthtracker.domain.HelpFaqItem
 import com.vita.healthtracker.domain.HelpGuideCard
 import com.vita.healthtracker.domain.HelpQuickAction
 import com.vita.healthtracker.domain.QuickStartStep
+import com.vita.healthtracker.ui.components.preventCjkWidow
 import com.vita.healthtracker.ui.theme.LocalVitaDarkTheme
 import com.vita.healthtracker.ui.theme.VitaActive
 import com.vita.healthtracker.ui.theme.VitaGradients
@@ -217,7 +221,11 @@ internal fun HelpCenterContent(
             ) {
                 Text(
                     text = stringResource(selectedCategory.subtitleRes),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        lineBreak = LineBreak.Paragraph,
+                        lineHeight = 21.sp,
+                    ),
+                    textAlign = TextAlign.Justify,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
@@ -322,13 +330,20 @@ private fun HelpHeroCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.help_hero_title),
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                        text = stringResource(R.string.help_hero_title).preventCjkWidow(),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            lineBreak = LineBreak.Heading,
+                        ),
                         color = scheme.onSurface,
                     )
                     Text(
                         text = stringResource(R.string.help_hero_subtitle),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            lineBreak = LineBreak.Paragraph,
+                            lineHeight = 21.sp,
+                        ),
+                        textAlign = TextAlign.Justify,
                         color = scheme.onSurfaceVariant,
                     )
                 }
@@ -406,8 +421,11 @@ private fun QuickStartSection(
                                 color = scheme.primary,
                             )
                             Text(
-                                text = stringResource(step.titleRes),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                text = stringResource(step.titleRes).preventCjkWidow(),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    lineBreak = LineBreak.Heading,
+                                ),
                                 color = scheme.onSurface,
                             )
                         }
@@ -415,7 +433,11 @@ private fun QuickStartSection(
 
                     Text(
                         text = stringResource(step.descriptionRes),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            lineBreak = LineBreak.Paragraph,
+                            lineHeight = 21.sp,
+                        ),
+                        textAlign = TextAlign.Justify,
                         color = scheme.onSurfaceVariant,
                     )
 
@@ -467,14 +489,21 @@ private fun QuickStartSection(
                         modifier = Modifier.size(20.dp),
                     )
                     Text(
-                        text = stringResource(R.string.help_qs_nav_overview_title),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                        text = stringResource(R.string.help_qs_nav_overview_title).preventCjkWidow(),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            lineBreak = LineBreak.Heading,
+                        ),
                         color = scheme.onSurface,
                     )
                 }
                 Text(
                     text = stringResource(R.string.help_qs_nav_overview_body),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        lineBreak = LineBreak.Paragraph,
+                        lineHeight = 21.sp,
+                    ),
+                    textAlign = TextAlign.Start,
                     color = scheme.onSurfaceVariant,
                 )
             }
@@ -524,13 +553,20 @@ private fun GuideCardSection(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             Text(
-                                text = stringResource(card.titleRes),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                                text = stringResource(card.titleRes).preventCjkWidow(),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    lineBreak = LineBreak.Heading,
+                                ),
                                 color = scheme.onSurface,
                             )
                             Text(
                                 text = stringResource(card.summaryRes),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    lineBreak = LineBreak.Paragraph,
+                                    lineHeight = 19.sp,
+                                ),
+                                textAlign = TextAlign.Justify,
                                 color = scheme.onSurfaceVariant,
                             )
                         }
@@ -568,7 +604,11 @@ private fun GuideCardSection(
                                     )
                                     Text(
                                         text = stringResource(bulletRes),
-                                        style = MaterialTheme.typography.bodyMedium,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            lineBreak = LineBreak.Paragraph,
+                                            lineHeight = 21.sp,
+                                        ),
+                                        textAlign = TextAlign.Justify,
                                         color = scheme.onSurface,
                                         modifier = Modifier.weight(1f),
                                     )
@@ -600,7 +640,11 @@ private fun GuideCardSection(
                                     )
                                     Text(
                                         text = stringResource(tipRes),
-                                        style = MaterialTheme.typography.bodySmall,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            lineBreak = LineBreak.Paragraph,
+                                            lineHeight = 19.sp,
+                                        ),
+                                        textAlign = TextAlign.Justify,
                                         color = scheme.onSurfaceVariant,
                                         modifier = Modifier.weight(1f),
                                     )
@@ -658,8 +702,11 @@ private fun FaqSection(
                             modifier = Modifier.size(20.dp),
                         )
                         Text(
-                            text = stringResource(item.questionRes),
-                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                            text = stringResource(item.questionRes).preventCjkWidow(),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontWeight = FontWeight.Medium,
+                                lineBreak = LineBreak.Heading,
+                            ),
                             color = scheme.onSurface,
                             modifier = Modifier.weight(1f),
                         )
@@ -685,7 +732,11 @@ private fun FaqSection(
                             HorizontalDivider(color = scheme.outline.copy(alpha = 0.55f))
                             Text(
                                 text = stringResource(item.answerRes),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    lineBreak = LineBreak.Paragraph,
+                                    lineHeight = 21.sp,
+                                ),
+                                textAlign = TextAlign.Justify,
                                 color = scheme.onSurfaceVariant,
                             )
                         }

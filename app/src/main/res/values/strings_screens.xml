@@ -22,7 +22,9 @@
     <string name="trends_range_quarter">近三月</string>
     <string name="trends_range_year">近一年</string>
     <string name="trends_range_all">全部</string>
-    <string name="trends_analyzing">分析中，可以先去别的页面…</string>
+    <string name="ai_analyzing_foreground_title">AI 正在深度分析，请保持 Vita 在前台</string>
+    <string name="ai_analyzing_foreground_subtitle">可在应用内切换页面；切至后台或锁屏可能导致分析中断</string>
+    <string name="trends_analyzing">AI 正在深度分析，请保持 Vita 在前台</string>
     <string name="trends_start_analyze">开始分析</string>
     <string name="trends_reanalyze">重新分析</string>
     <string name="trends_cancel_analyze">取消分析</string>
@@ -40,7 +42,7 @@
     <string name="today_ai_reanalyze">重新分析</string>
     <string name="today_ai_setup_prompt">配置 AI 后即可分析今日健康状态，结合昨晚睡眠与近 3–7 天趋势生成每日解读。</string>
     <string name="today_ai_configure_cta">前往配置</string>
-    <string name="today_ai_analyzing">分析中，可以先去别的页面…</string>
+    <string name="today_ai_analyzing">AI 正在深度分析，请保持 Vita 在前台</string>
     <string name="today_ai_cancel">取消</string>
     <string name="today_ai_analyze_cta">AI 分析今天</string>
     <string name="today_ai_meta">今天 %1$s 分析 · 参考近 %2$d 天记录</string>

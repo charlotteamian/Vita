@@ -5,12 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,12 +19,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,8 +35,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.vita.healthtracker.R
@@ -48,7 +46,11 @@ import com.vita.healthtracker.data.ai.AiInsight
 import com.vita.healthtracker.data.ai.AiInsightItem
 import com.vita.healthtracker.data.ai.AiInsightManager
 import com.vita.healthtracker.data.prefs.SettingsPreferences
+import com.vita.healthtracker.ui.components.AiActionSuggestionCard
 import com.vita.healthtracker.ui.components.AiConsentDialog
+import com.vita.healthtracker.ui.components.AiObservationCard
+import com.vita.healthtracker.ui.components.AiRunningNoticeBanner
+import com.vita.healthtracker.ui.components.AiSectionHeader
 import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
 import com.vita.healthtracker.ui.vitaViewModel
@@ -145,7 +147,10 @@ private fun AiSetupGuideCard(onConfigureAi: () -> Unit) {
                 }
                 Text(
                     text = stringResource(R.string.trends_setup_title),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        lineBreak = LineBreak.Heading,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
@@ -153,8 +158,12 @@ private fun AiSetupGuideCard(onConfigureAi: () -> Unit) {
 
             Text(
                 text = stringResource(R.string.trends_setup_desc),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    lineHeight = 21.sp,
+                    lineBreak = LineBreak.Paragraph,
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Justify,
             )
 
             SetupStepItem(
@@ -178,8 +187,12 @@ private fun AiSetupGuideCard(onConfigureAi: () -> Unit) {
 
             Text(
                 text = stringResource(R.string.trends_setup_privacy_note),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    lineHeight = 19.sp,
+                    lineBreak = LineBreak.Paragraph,
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Justify,
             )
         }
     }
@@ -202,13 +215,20 @@ private fun SetupStepItem(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                lineBreak = LineBreak.Heading,
+            ),
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
             text = body,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(
+                lineHeight = 20.sp,
+                lineBreak = LineBreak.Paragraph,
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Justify,
         )
     }
 }
@@ -270,36 +290,10 @@ private fun AiInsightCard(
             }
 
             if (running) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Button(
-                        onClick = {},
-                        enabled = false,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            disabledContainerColor = VitaColors.active.copy(alpha = 0.25f),
-                            disabledContentColor = MaterialTheme.colorScheme.onSurface,
-                        ),
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = VitaColors.active,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.trends_analyzing),
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                        )
-                    }
-                    OutlinedButton(onClick = onCancel) {
-                        Text(stringResource(R.string.trends_cancel_analyze))
-                    }
-                }
+                AiRunningNoticeBanner(
+                    onCancel = onCancel,
+                    cancelLabel = stringResource(R.string.today_ai_cancel),
+                )
             } else {
                 Button(
                     onClick = onAnalyze,
@@ -331,8 +325,12 @@ private fun AiInsightCard(
             if (insight == null) {
                 Text(
                     text = stringResource(R.string.trends_empty_hint),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        lineHeight = 21.sp,
+                        lineBreak = LineBreak.Paragraph,
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Justify,
                 )
             } else {
                 val fmt = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm") }
@@ -348,8 +346,13 @@ private fun AiInsightCard(
                 )
                 Text(
                     text = insight.overall,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 21.sp,
+                        lineBreak = LineBreak.Paragraph,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Justify,
                 )
                 InsightSection(
                     title = stringResource(R.string.trends_section_recent_patterns),
@@ -364,24 +367,16 @@ private fun AiInsightCard(
                     )
                 }
                 if (insight.actions.isNotEmpty()) {
-                    Text(
-                        text = stringResource(R.string.trends_section_actions),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = VitaColors.active,
+                    AiSectionHeader(
+                        title = stringResource(R.string.trends_section_actions),
+                        accentColor = VitaColors.active,
                     )
-                    insight.actions.forEach { item ->
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "· ${item.title}",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = item.body,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    insight.actions.forEachIndexed { index, item ->
+                        AiActionSuggestionCard(
+                            index = index,
+                            item = item,
+                            accentColor = VitaColors.active,
+                        )
                     }
                 }
                 if (insight.rangeKey == null || insight.rangeKey == SettingsPreferences.AI_RANGE_ALL) {
@@ -394,16 +389,24 @@ private fun AiInsightCard(
                 insight.watch.forEach { line ->
                     Text(
                         text = stringResource(R.string.trends_watch_prefix, line),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            lineHeight = 20.sp,
+                            lineBreak = LineBreak.Paragraph,
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Justify,
                     )
                 }
             }
 
             Text(
                 text = stringResource(R.string.trends_disclaimer),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    lineHeight = 19.sp,
+                    lineBreak = LineBreak.Paragraph,
+                ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Justify,
             )
         }
     }
@@ -416,30 +419,9 @@ private fun InsightSection(
     accentColor: Color,
 ) {
     if (items.isEmpty()) return
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge,
-        color = accentColor,
-    )
+    AiSectionHeader(title = title, accentColor = accentColor)
     items.forEach { item ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(accentColor.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = item.body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        AiObservationCard(item = item, accentColor = accentColor)
     }
 }
 

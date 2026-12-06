@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vita.healthtracker.domain.DailyBrief
@@ -43,6 +45,7 @@ import com.vita.healthtracker.domain.InsightTone
 import com.vita.healthtracker.domain.MetricContribution
 import com.vita.healthtracker.domain.ReadinessBand
 import com.vita.healthtracker.domain.StatusScore
+import com.vita.healthtracker.ui.components.preventCjkWidow
 import com.vita.healthtracker.ui.theme.LocalVitaDarkTheme
 import com.vita.healthtracker.ui.theme.VitaColors
 
@@ -106,8 +109,11 @@ fun StatusScoreCard(
                 Spacer(Modifier.width(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = brief.headline,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        text = brief.headline.preventCjkWidow(),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            lineBreak = LineBreak.Heading,
+                        ),
                         color = accent,
                     )
                     brief.changeText?.let {
@@ -125,13 +131,21 @@ fun StatusScoreCard(
             if (!aiTakeover) {
                 Text(
                     text = brief.observation,
-                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        lineHeight = 21.sp,
+                        lineBreak = LineBreak.Paragraph,
+                    ),
+                    textAlign = TextAlign.Justify,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 brief.action?.let { action ->
                     Text(
                         text = action,
-                        style = MaterialTheme.typography.bodySmall.copy(lineHeight = 19.sp),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            lineHeight = 19.sp,
+                            lineBreak = LineBreak.Paragraph,
+                        ),
+                        textAlign = TextAlign.Justify,
                         color = accent.copy(alpha = 0.92f),
                     )
                 }
@@ -156,7 +170,11 @@ fun StatusScoreCard(
             brief.trajectorySummary?.let {
                 Text(
                     text = it,
-                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        lineHeight = 18.sp,
+                        lineBreak = LineBreak.Paragraph,
+                    ),
+                    textAlign = TextAlign.Justify,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
@@ -164,7 +182,11 @@ fun StatusScoreCard(
             brief.discovery?.let { discovery ->
                 Text(
                     text = "${discovery.title}：${discovery.text}",
-                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = 18.sp),
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        lineHeight = 18.sp,
+                        lineBreak = LineBreak.Paragraph,
+                    ),
+                    textAlign = TextAlign.Justify,
                     color = VitaColors.tertiary,
                 )
             }
@@ -347,7 +369,7 @@ private fun ContributionBar(c: MetricContribution) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(108.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            textAlign = TextAlign.End,
         )
     }
 }
@@ -383,13 +405,20 @@ private fun InsightRow(insight: DailyInsight) {
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = insight.title,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                text = insight.title.preventCjkWidow(),
+                style = MaterialTheme.typography.titleSmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    lineBreak = LineBreak.Heading,
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = insight.body,
-                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    lineHeight = 20.sp,
+                    lineBreak = LineBreak.Paragraph,
+                ),
+                textAlign = TextAlign.Justify,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )

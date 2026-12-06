@@ -22,7 +22,9 @@
     <string name="trends_range_quarter">3 Months</string>
     <string name="trends_range_year">1 Year</string>
     <string name="trends_range_all">All Time</string>
-    <string name="trends_analyzing">Analyzing… feel free to browse other tabs</string>
+    <string name="ai_analyzing_foreground_title">AI analysis in progress — keep Vita in foreground</string>
+    <string name="ai_analyzing_foreground_subtitle">You can switch tabs in the app; backgrounding or screen lock may interrupt it</string>
+    <string name="trends_analyzing">AI analysis in progress — keep Vita in foreground</string>
     <string name="trends_start_analyze">Start Analysis</string>
     <string name="trends_reanalyze">Re-analyze</string>
     <string name="trends_cancel_analyze">Cancel Analysis</string>
@@ -40,7 +42,7 @@
     <string name="today_ai_reanalyze">Re-analyze</string>
     <string name="today_ai_setup_prompt">Configure AI to analyze your daily readiness using last night\'s sleep and recent 3–7 day trends.</string>
     <string name="today_ai_configure_cta">Configure AI</string>
-    <string name="today_ai_analyzing">Analyzing… feel free to browse other tabs</string>
+    <string name="today_ai_analyzing">AI analysis in progress — keep Vita in foreground</string>
     <string name="today_ai_cancel">Cancel</string>
     <string name="today_ai_analyze_cta">Analyze Today with AI</string>
     <string name="today_ai_meta">Today %1$s · based on last %2$d days</string>

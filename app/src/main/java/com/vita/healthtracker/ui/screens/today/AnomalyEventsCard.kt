@@ -22,9 +22,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.vita.healthtracker.domain.AnomalyEvent
 import com.vita.healthtracker.domain.AnomalySeverity
+import com.vita.healthtracker.ui.components.preventCjkWidow
 import com.vita.healthtracker.ui.theme.LocalVitaDarkTheme
 import com.vita.healthtracker.ui.theme.VitaColors
 
@@ -65,7 +69,11 @@ fun AnomalyEventsCard(
                 )
                 Text(
                     text = "这些变化来自连续几天的记录，仅供日常参考",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        lineBreak = LineBreak.Paragraph,
+                        lineHeight = 18.sp,
+                    ),
+                    textAlign = TextAlign.Justify,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -98,13 +106,20 @@ private fun EventBlock(event: AnomalyEvent) {
             )
         }
         Text(
-            text = event.title,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            text = event.title.preventCjkWidow(),
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                lineBreak = LineBreak.Heading,
+            ),
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
             text = event.summary,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(
+                lineBreak = LineBreak.Paragraph,
+                lineHeight = 18.sp,
+            ),
+            textAlign = TextAlign.Justify,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         event.evidence.forEach { line ->
@@ -113,14 +128,23 @@ private fun EventBlock(event: AnomalyEvent) {
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = line,
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        lineBreak = LineBreak.Paragraph,
+                        lineHeight = 18.sp,
+                    ),
+                    textAlign = TextAlign.Justify,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
         Text(
             text = event.guidance,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall.copy(
+                lineBreak = LineBreak.Paragraph,
+                lineHeight = 18.sp,
+            ),
+            textAlign = TextAlign.Justify,
             color = accent.copy(alpha = 0.92f),
         )
     }

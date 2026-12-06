@@ -46,9 +46,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.vita.healthtracker.BuildConfig
 import com.vita.healthtracker.R
+import com.vita.healthtracker.ui.components.preventCjkWidow
 import com.vita.healthtracker.ui.theme.VitaGradients
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -206,15 +210,22 @@ private fun PrivacySectionCard(
                     modifier = Modifier.size(22.dp),
                 )
                 Text(
-                    text = stringResource(titleRes),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    text = stringResource(titleRes).preventCjkWidow(),
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        lineBreak = LineBreak.Heading,
+                    ),
                     color = scheme.onSurface,
                 )
             }
 
             Text(
                 text = summaryText,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    lineBreak = LineBreak.Paragraph,
+                    lineHeight = 20.sp,
+                ),
+                textAlign = TextAlign.Justify,
                 color = scheme.onSurfaceVariant,
             )
 
@@ -234,7 +245,11 @@ private fun PrivacySectionCard(
                     )
                     Text(
                         text = stringResource(bulletRes),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            lineBreak = LineBreak.Paragraph,
+                            lineHeight = 20.sp,
+                        ),
+                        textAlign = TextAlign.Justify,
                         color = scheme.onSurface,
                         modifier = Modifier.weight(1f),
                     )
@@ -267,7 +282,11 @@ private fun PrivacySectionCard(
                     )
                     Text(
                         text = stringResource(res),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            lineBreak = LineBreak.Paragraph,
+                            lineHeight = 18.sp,
+                        ),
+                        textAlign = TextAlign.Justify,
                         color = scheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )

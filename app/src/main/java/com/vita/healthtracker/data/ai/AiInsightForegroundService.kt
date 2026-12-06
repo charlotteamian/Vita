@@ -77,7 +77,7 @@ class AiInsightForegroundService : Service() {
         return Notification.Builder(this, ChannelId)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("Vita 正在分析健康数据")
-            .setContentText("锁屏后会继续分析")
+            .setContentText("请尽量保持应用在前台，避免系统省电中断连接")
             .setContentIntent(openIntent)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

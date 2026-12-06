@@ -58,15 +58,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.vita.healthtracker.R
 import com.vita.healthtracker.domain.OnboardingAccent
 import com.vita.healthtracker.domain.OnboardingCatalog
 import com.vita.healthtracker.domain.OnboardingSlide
 import com.vita.healthtracker.domain.OnboardingSlideId
+import com.vita.healthtracker.ui.components.preventCjkWidow
 import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
 import com.vita.healthtracker.ui.theme.VitaTheme
@@ -456,14 +459,20 @@ private fun OnboardingSlidePage(
             modifier = Modifier.padding(horizontal = 8.dp),
         ) {
             Text(
-                text = stringResource(slide.titleRes),
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                text = stringResource(slide.titleRes).preventCjkWidow(),
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    lineBreak = LineBreak.Heading,
+                ),
                 color = scheme.onBackground,
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = stringResource(slide.subtitleRes),
-                style = MaterialTheme.typography.bodyMedium,
+                text = stringResource(slide.subtitleRes).preventCjkWidow(),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    lineBreak = LineBreak.Heading,
+                    lineHeight = 20.sp,
+                ),
                 color = scheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
@@ -502,7 +511,11 @@ private fun OnboardingSlidePage(
                         )
                         Text(
                             text = stringResource(bulletRes),
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                lineBreak = LineBreak.Paragraph,
+                                lineHeight = 20.sp,
+                            ),
+                            textAlign = TextAlign.Justify,
                             color = scheme.onSurface,
                             modifier = Modifier.weight(1f),
                         )
@@ -537,7 +550,11 @@ private fun OnboardingSlidePage(
                 )
                 Text(
                     text = stringResource(noteRes),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        lineBreak = LineBreak.Paragraph,
+                        lineHeight = 18.sp,
+                    ),
+                    textAlign = TextAlign.Justify,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )

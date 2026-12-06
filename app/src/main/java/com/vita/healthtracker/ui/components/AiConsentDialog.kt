@@ -12,7 +12,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.vita.healthtracker.R
 
 /**
@@ -29,8 +32,8 @@ fun AiConsentDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = stringResource(R.string.ai_consent_title),
-                style = MaterialTheme.typography.titleLarge,
+                text = stringResource(R.string.ai_consent_title).preventCjkWidow(),
+                style = MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading),
                 color = MaterialTheme.colorScheme.onSurface,
             )
         },
@@ -41,22 +44,38 @@ fun AiConsentDialog(
             ) {
                 Text(
                     text = stringResource(R.string.ai_consent_intro),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        lineBreak = LineBreak.Paragraph,
+                        lineHeight = 20.sp,
+                    ),
+                    textAlign = TextAlign.Justify,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = stringResource(R.string.ai_consent_bullet_data),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        lineBreak = LineBreak.Paragraph,
+                        lineHeight = 18.sp,
+                    ),
+                    textAlign = TextAlign.Justify,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = stringResource(R.string.ai_consent_bullet_channel),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        lineBreak = LineBreak.Paragraph,
+                        lineHeight = 18.sp,
+                    ),
+                    textAlign = TextAlign.Justify,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
                     text = stringResource(R.string.ai_consent_bullet_medical),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        lineBreak = LineBreak.Paragraph,
+                        lineHeight = 18.sp,
+                    ),
+                    textAlign = TextAlign.Justify,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

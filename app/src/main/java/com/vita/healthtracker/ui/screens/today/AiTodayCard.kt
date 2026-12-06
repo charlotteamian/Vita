@@ -2,19 +2,15 @@ package com.vita.healthtracker.ui.screens.today
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -26,13 +22,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.vita.healthtracker.R
 import com.vita.healthtracker.data.ai.AiInsight
 import com.vita.healthtracker.data.ai.AiInsightItem
 import com.vita.healthtracker.data.ai.AiInsightManager
+import com.vita.healthtracker.data.prefs.ThemeMode
+import com.vita.healthtracker.ui.components.AiActionSuggestionCard
+import com.vita.healthtracker.ui.components.AiObservationCard
+import com.vita.healthtracker.ui.components.AiRunningNoticeBanner
+import com.vita.healthtracker.ui.components.AiSectionHeader
 import com.vita.healthtracker.ui.theme.VitaColors
 import com.vita.healthtracker.ui.theme.VitaGradients
+import com.vita.healthtracker.ui.theme.VitaTheme
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -89,8 +95,12 @@ fun AiTodayCard(
             if (!isAiConfigured && !running) {
                 Text(
                     text = stringResource(R.string.today_ai_setup_prompt),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        lineHeight = 21.sp,
+                        lineBreak = LineBreak.Paragraph,
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Justify,
                 )
                 OutlinedButton(
                     onClick = onConfigureAi,
@@ -105,35 +115,10 @@ fun AiTodayCard(
             }
 
             if (running) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(
-                            color = VitaColors.active.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(12.dp),
-                        )
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(16.dp),
-                        strokeWidth = 2.dp,
-                        color = VitaColors.active,
-                    )
-                    Text(
-                        text = stringResource(R.string.today_ai_analyzing),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = onCancel) {
-                        Text(
-                            text = stringResource(R.string.today_ai_cancel),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    }
-                }
+                AiRunningNoticeBanner(
+                    onCancel = onCancel,
+                    cancelLabel = stringResource(R.string.today_ai_cancel),
+                )
             }
 
             (status as? AiInsightManager.Status.Failed)?.let { failed ->
@@ -157,22 +142,48 @@ fun AiTodayCard(
                 )
                 Text(
                     text = insight.overall,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 21.sp,
+                        lineBreak = LineBreak.Paragraph,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Justify,
                 )
-                AiTodaySection(
-                    title = stringResource(R.string.today_ai_section_recent),
-                    items = insight.recentPatterns,
-                )
-                AiTodaySection(
-                    title = stringResource(R.string.today_ai_section_actions),
-                    items = insight.actions,
-                )
+                if (insight.recentPatterns.isNotEmpty()) {
+                    AiSectionHeader(
+                        title = stringResource(R.string.today_ai_section_recent),
+                        accentColor = VitaColors.active,
+                    )
+                    insight.recentPatterns.forEach { item ->
+                        AiObservationCard(
+                            item = item,
+                            accentColor = VitaColors.active,
+                        )
+                    }
+                }
+                if (insight.actions.isNotEmpty()) {
+                    AiSectionHeader(
+                        title = stringResource(R.string.today_ai_section_actions),
+                        accentColor = VitaColors.active,
+                    )
+                    insight.actions.forEachIndexed { index, item ->
+                        AiActionSuggestionCard(
+                            index = index,
+                            item = item,
+                            accentColor = VitaColors.active,
+                        )
+                    }
+                }
                 insight.watch.forEach { line ->
                     Text(
                         text = stringResource(R.string.today_ai_watch_prefix, line),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            lineHeight = 21.sp,
+                            lineBreak = LineBreak.Paragraph,
+                        ),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Justify,
                     )
                 }
             } else if (!running) {
@@ -183,8 +194,12 @@ fun AiTodayCard(
                     } else {
                         stringResource(R.string.today_ai_empty_hint)
                     },
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        lineHeight = 21.sp,
+                        lineBreak = LineBreak.Paragraph,
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Justify,
                 )
                 Button(
                     onClick = onAnalyze,
@@ -204,31 +219,92 @@ fun AiTodayCard(
     }
 }
 
+private val PreviewSampleInsight = AiInsight(
+    overall = "昨晚睡眠时长与深睡比例均较近 7 天均值回升，清晨身体电量充沛，今天适合保持常规节奏与中等强度活动。",
+    recentPatterns = listOf(
+        AiInsightItem(
+            title = "睡眠从波动期回到稳定",
+            body = "近三晚入睡时间集中在 23:10 前后，连续睡眠时长稳定在 7 小时 15 分以上，夜间静息心率逐步回落。",
+        ),
+    ),
+    actions = listOf(
+        AiInsightItem(
+            title = "优先完成核心工作",
+            body = "上午精力与专注窗口较好，适合安排需要深度思考的任务，午后可穿插 15 分钟户外步行。",
+        ),
+        AiInsightItem(
+            title = "傍晚控制训练负荷",
+            body = "保留 30 分钟轻中强度有氧或拉伸即可，避免睡前 2 小时高强度运动影响入睡。",
+        ),
+    ),
+    watch = listOf("连续三天午后电量偏低，留意补充水分与短暂闭目休息。"),
+    analyzedAtEpochMs = System.currentTimeMillis(),
+    daysCovered = 7,
+)
+
+@Preview(showBackground = true, backgroundColor = 0xFF06080F, widthDp = 390)
 @Composable
-private fun AiTodaySection(title: String, items: List<AiInsightItem>) {
-    if (items.isEmpty()) return
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelLarge,
-        color = VitaColors.active,
-    )
-    items.forEach { item ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(VitaColors.active.copy(alpha = 0.07f), RoundedCornerShape(12.dp))
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface,
+private fun AiTodayCardRunningDarkPreview() {
+    VitaTheme(themeMode = ThemeMode.DARK) {
+        Box(modifier = Modifier.padding(16.dp)) {
+            AiTodayCard(
+                insight = null,
+                status = AiInsightManager.Status.Running,
+                isAiConfigured = true,
+                onAnalyze = {},
+                onCancel = {},
+                onConfigureAi = {},
             )
-            Text(
-                text = item.body,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFF2F5FA, widthDp = 390)
+@Composable
+private fun AiTodayCardRunningLightPreview() {
+    VitaTheme(themeMode = ThemeMode.LIGHT) {
+        Box(modifier = Modifier.padding(16.dp)) {
+            AiTodayCard(
+                insight = null,
+                status = AiInsightManager.Status.Running,
+                isAiConfigured = true,
+                onAnalyze = {},
+                onCancel = {},
+                onConfigureAi = {},
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF06080F, widthDp = 390)
+@Composable
+private fun AiTodayCardFreshDarkPreview() {
+    VitaTheme(themeMode = ThemeMode.DARK) {
+        Box(modifier = Modifier.padding(16.dp)) {
+            AiTodayCard(
+                insight = PreviewSampleInsight,
+                status = AiInsightManager.Status.Idle,
+                isAiConfigured = true,
+                onAnalyze = {},
+                onCancel = {},
+                onConfigureAi = {},
+            )
+        }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFF2F5FA, widthDp = 390)
+@Composable
+private fun AiTodayCardFreshLightPreview() {
+    VitaTheme(themeMode = ThemeMode.LIGHT) {
+        Box(modifier = Modifier.padding(16.dp)) {
+            AiTodayCard(
+                insight = PreviewSampleInsight,
+                status = AiInsightManager.Status.Idle,
+                isAiConfigured = true,
+                onAnalyze = {},
+                onCancel = {},
+                onConfigureAi = {},
             )
         }
     }

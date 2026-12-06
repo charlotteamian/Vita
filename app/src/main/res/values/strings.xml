@@ -353,8 +353,8 @@
 
     <!-- Onboarding Slide 4: 生活记录与可选 AI 洞察 -->
     <string name="onboarding_slide_4_tag">日常记录 · 可选 AI</string>
-    <string name="onboarding_slide_4_title">记录习惯与心情，按需用 AI</string>
-    <string name="onboarding_slide_4_subtitle">在「记录」页随手记下生活节奏，也可在「趋势」与「今日」按需生成 AI 解读。</string>
+    <string name="onboarding_slide_4_title">习惯与心情，按需 AI 解读</string>
+    <string name="onboarding_slide_4_subtitle">在「记录」页随手记下生活节奏，也可按需生成每日与趋势 AI 解读。</string>
     <string name="onboarding_slide_4_point_1">习惯与心情：自定义每日打卡与日历补签，时刻制记录心情并支持自定义时刻提醒。</string>
     <string name="onboarding_slide_4_point_2">可选生理期：记录经期、症状与阶段推算（可在设置随时关闭，非医疗/非避孕用途）。</string>
     <string name="onboarding_slide_4_point_3">可选 AI 分析：自备 API Key 通过 HTTPS 直连大模型，密钥分槽加密保存在本机。</string>
@@ -436,7 +436,7 @@
     <string name="help_feat_today_b2">在「设置 → 目标与首页卡片」可逐项开关要显示的卡片（至少保留 1 项），点击身体电量、睡眠或运动卡片可进入对应详情。</string>
     <string name="help_feat_today_b3">睡眠记录按醒来日期归属到当天（例如昨晚入睡、今早醒来归入今天），避免前一夜睡眠串日。</string>
 
-    <string name="help_feat_stats_title">数据日历、多周期统计与运动编辑</string>
+    <string name="help_feat_stats_title">数据日历、周期统计与运动编辑</string>
     <string name="help_feat_stats_summary">日/周/月/年/全部图表、Garmin 全量归档与自定义运动</string>
     <string name="help_feat_stats_b1">顶部数据日历高亮有真实记录的日期，选中日期后可打开「Garmin 全量数据」查看该日归档曲线与中文指标。</string>
     <string name="help_feat_stats_b2">支持日/周/月/年/全部视图：日视图附带昨日、过去三天与过去七天汇总；周视图起始日可在「设置 → 一周开始日」切换周一或周日。</string>
