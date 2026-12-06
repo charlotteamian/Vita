@@ -6,6 +6,18 @@
 
 ---
 
+## [0.3.2] - 2026-12-06
+
+排版对齐优化、AI 解读与行动建议卡片重设计及前台保活提示改进。
+
+### Changed
+- **多行长文两端对齐与行距优化**：为使用帮助、新手引导要点、隐私与免责声明、状态卡洞察及 AI 解读正文统一启用两端对齐（`TextAlign.Justify` + `LineBreak.Paragraph`）并舒展行距。
+- **标题均衡折行与防孤字保护**：新增中文标题防孤字排版辅助（`preventCjkWidow`）并启用 `LineBreak.Heading`，精修新手引导与帮助中心临界标题文案，消除第二行仅剩一两个字或拆词问题。
+- **AI 建议与分节小标题重设计**：移除趋势页「可以试试」的圆点列表样式，统一今日页与趋势页行动建议为独立圆角序号胶囊卡（`01 / 02 / 03` + `16sp Bold` 标题）；同步升级分节标题（左侧强调竖条 + `15sp Bold`）与观察卡片小标题（`16sp Bold` + 分割线）。
+- **AI 分析保持前台提示与防自动息屏**：统一今日页与趋势页分析中提示横幅（左侧双行前台保持说明，右侧纵向排布加载指示器与取消按钮），并在展示分析中状态期间自动保持屏幕常亮（`keepScreenOn`）。
+
+---
+
 ## [0.3.1] - 2026-12-02
 
 浅色模式可读性优化、设置页分级收纳与新手引导体验改进。
@@ -73,7 +85,8 @@
 - **初始版本发布**：基于 Kotlin、Jetpack Compose、Room 与 Android Health Connect 搭建纯本地健康追踪应用。
 - 支持今日健康总览、日/周/月/年统计图表、手动生理周期记录与预测、SAF JSON 备份导入导出以及后台定时同步。
 
-[Unreleased]: https://github.com/charlotteamian/Vita/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/charlotteamian/Vita/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/charlotteamian/Vita/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/charlotteamian/Vita/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/charlotteamian/Vita/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/charlotteamian/Vita/releases/tag/v0.2.0
